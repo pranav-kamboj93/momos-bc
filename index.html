@@ -582,7 +582,7 @@ let cfg,local;
 let cfgMeta=S.get("cfgMeta",{v:0,dirty:false});
 // Shared settings are stored in full, and taken again from the Sheet after every app update,
 // so a setting that an older app version didn't know about (like the shop location) is never lost.
-const APP_BUILD="5.3";
+const APP_BUILD="5.4";
 (function recoverFromRaw(){
   const raw=S.get("cfgRaw",null);if(!raw)return;
   let changed=false;
@@ -859,6 +859,7 @@ function addLine(item,opt,size){
 function changeQty(key,d){
   const l=cart.find(x=>x.key===key);if(!l)return;
   l.qty+=d;if(l.qty<=0)cart=cart.filter(x=>x!==l);saveCart();buzz();
+  if(cart.some(x=>x.free)&&cartTotal()<+cfg.rewardMin){cart=cart.filter(x=>!x.free);saveCart();toast("Free Mojito removed – order below "+rs(+cfg.rewardMin),3000);}
 }
 
 /* option sheet (momos, burgers, free Mojito) */

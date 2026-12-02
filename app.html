@@ -40,6 +40,9 @@ html{overscroll-behavior-y:none}
 .sync{font-size:13px;font-weight:700;opacity:.8;margin-left:6px}
 .secnav{overflow-x:auto;scrollbar-width:none}.secnav::-webkit-scrollbar{display:none}
 .secnav button{flex:1 0 auto;padding:0 14px;font-size:15px}
+.rec-list{background:var(--card,#fff);border-radius:14px;padding:4px 12px 10px;border:1px solid rgba(0,0,0,.08)}.rec-grp{font-weight:900;margin:12px 0 4px}.rec-row{padding:8px 6px;border-top:1px solid rgba(0,0,0,.08);border-radius:8px}.rec-top{display:flex;justify-content:space-between;gap:10px;font-weight:700}.rec-top b{font-size:1.1em;white-space:nowrap}.rec-calc{font-size:.82em;opacity:.75;margin-top:2px;line-height:1.35}.rec-row.rec-bad{background:#FDE2E1;color:#8A1C14}
+html[data-theme="night"] .rec-row.rec-bad{background:#4a1714;color:#FFD5D0}html[data-theme="night"] .rec-list{background:transparent;border-color:rgba(255,255,255,.15)}
+.tdesc{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.25}
 body.meal-mode .tprice{display:none}
 body.meal-mode header.top{box-shadow:inset 0 -6px 0 #1FA855}
 .cal{display:grid!important;grid-template-columns:auto 1fr;gap:4px 12px}
@@ -511,8 +514,14 @@ const N12={V:[90,160],P:[100,180],C:[100,180]};
 
 const CATS=[
   {id:"momos",name:"Momos"},{id:"burgers",name:"Burgers"},{id:"sandwiches",name:"Sandwiches"},
-  {id:"rolls",name:"Rolls & Pao Bhaji"},{id:"fries",name:"Fries"},{id:"nachos",name:"Nachos"},{id:"drinks",name:"Drinks"}
+  {id:"rolls",name:"Rolls & Pao Bhaji"},{id:"fries",name:"Fries"},{id:"nachos",name:"Nachos"},{id:"drinks",name:"Drinks"},
+  {id:"dimsum",name:"Dimsum"},{id:"combos",name:"Combos"}
 ];
+// Dimsum: one tile, pick the variety and Half (4 pcs) or Full (8 pcs); same price on both menus
+const DIMSUM=[["DKM","K. Mushroom & Cheese",1],["DKC","K. Chicken & Cheese",0],["DJP","Jalapeño Paneer",1],["DV","Veg",1],["DCS","Corn Spinach & Cheese",1]];
+// Combos: billed as they are; COMBO_USE lists what each uses from stock (for reconciliation)
+const COMBO_USE={"Momo Steam Trial":{"momo|Veg":3,"momo|Paneer":3,"momo|Chicken":3},"Sandwich Combo":{"anyMomo":2,"anyCigar":1},
+  "Burger Combo":{"anyMomo":2,"anyCigar":1},"Pao Bhaji Combo":{"anyMomo":2,"paoBhaji":1},"Nachos Combo":{"anyCigar":1}};
 const MENU=[
   momo(1,"Steam Momos",E1,N1), momo(2,"Fried Momos",E2,N2), momo(3,"Loaded Fried Momos",E3,N3),
   momo(4,"Butter Pan Fried Momos",E4,N4), momo(5,"Butter Garlic Pan Fried Momos",E4,N4),
@@ -556,8 +565,18 @@ const MENU=[
   one("d6","Watermelon Mojito","drinks","Mojitos (350 ml)",1,70),
   one("t1","Lemon Ice Tea","drinks","Ice tea & coffee",1,70),
   one("t2","Peach Ice Tea","drinks","Ice tea & coffee",1,70),
-  one("c1","Classic Thick Cold Coffee","drinks","Ice tea & coffee",1,80)
+  one("c1","Classic Thick Cold Coffee","drinks","Ice tea & coffee",1,80),
+
+  {id:"ds",name:"Dimsum",cat:"dimsum",options:DIMSUM.map(([k,n,v])=>({key:k,name:n,veg:v,sizes:[{name:"Half",price:[100,100]},{name:"Full",price:[180,180]}]}))},
+
+  one("cb1","Momo Steam Trial","combos","",undefined,140),
+  one("cb2","Sandwich Combo","combos","",undefined,250),
+  one("cb3","Burger Combo","combos","",undefined,290),
+  one("cb4","Pao Bhaji Combo","combos","",undefined,220),
+  one("cb5","Nachos Combo","combos","",undefined,250)
 ];
+const COMBO_DESC={cb1:"3 Veg, 3 Paneer, 3 Chicken steam momos",cb2:"2 momos, half sandwich, fries, 1 cigar roll, Mojito/Coffee",
+  cb3:"2 momos, burger, fries, 1 cigar roll, Mojito/Coffee",cb4:"2 momos, Pao Bhaji, Mojito/Coffee",cb5:"Loaded Nachos, Loaded Fries, 1 cigar roll, Mojito/Coffee"};
 const BY_ID=Object.fromEntries(MENU.map(i=>[i.id,i]));
 const NAME_CAT=Object.fromEntries(MENU.map(i=>[i.name,i.cat]));
 // every price has a key like "m1|P|Half", "bn|C|" or "f1||" (same as cart line keys)
@@ -584,7 +603,7 @@ if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().cat
 const DEFAULT_MSG="Thank you for choosing health!\nEach Chicken Momo Plate contains *27gm Protein*\nEach Paneer Momo Plate contains *17gm Protein*\nLike us ? Review Us !\nhttps://g.page/r/CWOSBzrQwPL5EAE/review\n*Momos nahi.... Momos BC!*";
 const DEFAULT_STOCK=[
   {name:"Fresh Box",type:"count",items:["Veg","Paneer","Chicken"]},
-  {name:"Momos Packet",type:"count",items:["Veg","Paneer","Chicken","K. Mushroom & Cheese","K. Chicken & Cheese","Corn & Cheese"]},
+  {name:"Momos Packet",type:"count",items:["Veg","Paneer","Chicken","K. Mushroom & Cheese","K. Chicken & Cheese","Corn & Cheese","Soya","Kurkure Veg","Kurkure Paneer","Kurkure Chicken"]},
   {name:"Dimsum",type:"count",items:["K. Mushroom & Cheese","K. Chicken & Cheese","Jalapeño Paneer","Veg","Corn Spinach & Cheese"]},
   {name:"Cigar Rolls",type:"count",items:["Veg","Jalapeño Paneer","Chicken","Corn & Cheese"]},
   {name:"Rest – Frozen",type:"count",items:["Pao Bhaji","Fries","Veg Patty","Chicken Patty","Paneer Patty","Chicken"]},
@@ -603,7 +622,7 @@ const DEFAULT_LOC={
   outlet:{name:"Outlet",lat:null,lng:null,radius:100,start:"18:30",grace:15,minutes:720,late:true,day:"noon"},
   kitchen:{name:"Kitchen",lat:null,lng:null,radius:100,start:"09:00",grace:15,minutes:540,late:false,day:"calendar"}};
 const DEFAULT_WINBACK="Hi! We miss you at Momos BC 🥟 Come by this week – your favourite momos are waiting!";
-const SHARED_DEFAULTS={shop:"Momos BC",upi:"Q220269128@ybl",payee:"Momos BC",ownerWa:"",kitchenWa:"",
+const SHARED_DEFAULTS={recThreshold:5,shop:"Momos BC",upi:"Q220269128@ybl",payee:"Momos BC",ownerWa:"",kitchenWa:"",
   rewardEvery:3,rewardMin:300,billMsg:DEFAULT_MSG,staff:[],prices:{},
   stockLists:{outlet:DEFAULT_STOCK,kitchen:DEFAULT_STOCK},locations:DEFAULT_LOC,b2bMenu:DEFAULT_B2B,b2bBuyers:[],
   winbackMsg:DEFAULT_WINBACK,winbackDays:7,staffList:[],ladder:[],payrollStart:"",trackFrom:""};
@@ -670,6 +689,8 @@ const TS=()=>firebase.firestore.Timestamp;
 const D=p=>db.doc(p);
 function withTimeoutP(p,ms,msg){let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error(msg||"No answer from Firebase. Check the internet.")),ms);})]).finally(()=>clearTimeout(t));}
 const monthOf=d=>String(d).slice(0,7);
+// late and early times: minutes up to 59, then hours and minutes (display only; pay uses exact minutes)
+const fmtDur=m=>{m=Math.round(Number(m)||0);if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"");};
 // Firebase can't store a list inside a list: incentive slabs are saved as {s: sales, i: incentive} and used as [sales, incentive]
 const slabsIn=a=>(a||[]).map(x=>Array.isArray(x)?[Number(x[0]),Number(x[1])]:[Number(x.s),Number(x.i)]).filter(x=>x[0]>0);
 const slabsOut=a=>(a||[]).map(x=>({s:Number(x[0]),i:Number(x[1])}));
@@ -717,7 +738,7 @@ async function doSync(){
     }
     if(pending.length)updateBand(businessDate(new Date()));
   }else if(!navigator.onLine)lastSyncError="No internet";
-  if(platform.liveCopy)await mirrorBillsToSheet();
+  if(mirrorOn())await mirrorBillsToSheet();
   renderHeader();
 }
 async function remoteVisits(m){
@@ -756,6 +777,8 @@ function payloadBill(b){
     count:b.count,total:b.total,mode:b.mode,mobile:b.mobile,visit:b.visit||0,reward:!!b.reward,
     status:b.status||"",voidReason:b.voidReason||"",voidedAt:b.voidedAt||""};
 }
+// copy entries to the Sheet while the Sheet app is still in use (trial) and during the live-copy week
+const mirrorOn=()=>!!platform.liveCopy||platform.mode!=="firebase";
 async function mirrorBillsToSheet(){
   if(!local.sheetUrl||!navigator.onLine)return;
   const pend=bills.filter(b=>!b.synced);if(!pend.length)return;
@@ -763,7 +786,7 @@ async function mirrorBillsToSheet(){
     if(!d.ok)return;const ok=new Set(d.saved||[]);part.forEach(b=>{if(ok.has(b.id))b.synced=true;});S.set("bills",bills);}}catch(e){}
 }
 async function mirror(kind,rows){
-  if(!platform.liveCopy||!local.sheetUrl||!rows.length)return;
+  if(!mirrorOn()||!local.sheetUrl||!rows.length)return;
   try{await sheetPost({action:"mirror",kind,rows});}catch(e){}
 }
 
@@ -833,7 +856,7 @@ function cartTotal(){return cart.reduce((a,l)=>a+l.qty*l.price,0);}
 function qtyOf(itemId){return cart.filter(l=>l.itemId===itemId&&!l.free).reduce((a,l)=>a+l.qty,0);}
 function qtyKey(key){const l=cart.find(x=>x.key===key);return l?l.qty:0;}
 function catOf(l){return l.cat||NAME_CAT[l.item||l.name]||"other";}
-function platesOf(l){return (catOf(l)==="momos"&&l.size==="Half"?0.5:1)*l.qty;}
+function platesOf(l){const c=catOf(l);return ((c==="momos"||c==="dimsum")&&l.size==="Half"?0.5:1)*l.qty;}
 const mealMode=()=>curSection==="meals";
 function saveCart(){if(mealMode()){mealCart=cart;S.set("mealCart",cart);}else{billCart=cart;S.set("cart",cart);}}
 function swapCart(from,to){
@@ -1103,7 +1126,7 @@ function tileHTML(item){
   const q=qtyOf(item.id);
   const lead=item.no?`<span class="no">${item.no}</span>`:(item.veg!==undefined?`<i class="dot ${item.veg?"v":"n"}"></i>`:"");
   return `<div class="tile${q?" has":""}">
-    <button class="tile-add" data-id="${item.id}"><span class="tname">${lead}<span>${esc(item.name)}</span></span><span class="tprice">${priceLabel(item)}</span></button>
+    <button class="tile-add" data-id="${item.id}"><span class="tname">${lead}<span>${esc(item.name)}${COMBO_DESC[item.id]?`<small class="tdesc">${esc(COMBO_DESC[item.id])}</small>`:""}</span></span><span class="tprice">${priceLabel(item)}</span></button>
     ${q?`<span class="tqty">${q}</span>`:""}
     ${q&&item.price?`<button class="tile-minus" data-minus="${item.id}" aria-label="Remove one">−</button>`:""}
   </div>`;
@@ -1133,6 +1156,11 @@ function addLine(item,opt,size){
 function changeQty(key,d){
   const l=cart.find(x=>x.key===key);if(!l)return;
   l.qty+=d;if(l.qty<=0)cart=cart.filter(x=>x!==l);saveCart();buzz();
+  dropFreeIfBelow();
+}
+// the free Mojito only stays while the order is at the minimum or above; it's offered again if the order goes back up
+function dropFreeIfBelow(){
+  if(cart.some(l=>l.free)&&cartTotal()<+cfg.rewardMin){cart=cart.filter(l=>!l.free);saveCart();toast("Free Mojito removed – order below "+rs(+cfg.rewardMin),3000);}
 }
 
 /* option sheet (momos, burgers, free Mojito) */
@@ -1191,7 +1219,7 @@ async function saveMeal(){
   const m={id:"M"+device+now.getTime(),bdate:businessDate(now),local:localStamp(now),employee:name,employeeId:st?st.id:"",device,
     byName:me.admin?"Owner":me.name,other:!me.admin&&!!st&&st.id!==me.staffId,
     lines:cart.map(l=>({n:lineName(l),item:l.name,cat:catOf(l),opt:l.opt,size:l.size,price:l.price,qty:l.qty})),
-    value:cart.reduce((a,l)=>a+l.price*l.qty,0),synced:!platform.liveCopy,fbSynced:false};
+    value:cart.reduce((a,l)=>a+l.price*l.qty,0),synced:!mirrorOn(),fbSynced:false};
   const list=S.get("meals",[]);list.push(m);S.set("meals",list);
   cart=[];saveCart();renderGrid();renderBar();renderHeader();buzz();
   toast(`Meal saved for ${name}`+(m.other?" (the owner sees who logged it)":""),3000);
@@ -1209,7 +1237,7 @@ async function doMealSync(){
     Object.keys(by).forEach(mo=>batch.set(D("meals/"+mo),{list:FV().arrayUnion(...by[mo])},{merge:true}));
     await withTimeoutP(batch.commit(),20000);
     pend.forEach(m=>{m.fbSynced=true;});
-    if(platform.liveCopy&&local.sheetUrl){try{const d=await sheetPost({action:"meals",meals:pend.filter(m=>!m.synced)});if(d.ok)pend.forEach(m=>{m.synced=true;});}catch(e){}}
+    if(mirrorOn()&&local.sheetUrl){try{const d=await sheetPost({action:"meals",meals:pend.filter(m=>!m.synced)});if(d.ok)pend.forEach(m=>{m.synced=true;});}catch(e){}}
     const cut=Date.now()-40*864e5;S.set("meals",all.filter(m=>!m.fbSynced||Date.parse(m.local.replace(" ","T"))>cut));
   }catch(e){}
   renderHeader();
@@ -1386,7 +1414,7 @@ function summarize(all){
   const ev=list.filter(b=>b.menu==="evening"),nt=list.filter(b=>b.menu==="night");
   const add=(o,k,v)=>{o[k]=(o[k]||0)+v;};
   const filling={},dish={},burgers={},sandwiches={},rolls={},prod={},staff={};
-  const plates={momos:0,burgers:0,sandwiches:0,rolls:0,pao:0,fries:0,nachos:0,drinks:0};
+  const plates={momos:0,burgers:0,sandwiches:0,rolls:0,pao:0,fries:0,nachos:0,drinks:0,dimsum:0,combos:0};
   let free=0;
   list.forEach(b=>{
     const who=b.staff||"Not set";staff[who]=staff[who]||{n:0,t:0};staff[who].n++;staff[who].t+=Number(b.total||0);
@@ -1459,7 +1487,7 @@ function summaryBody(s){
     <div class="list">${rows.map(b=>`<button class="li${b.status==="Voided"?" void":""}" data-bid="${esc(b.id)}"><span>${esc(shortId(b))} <span class="m">${fmtClock(String(b.local))}${b.staff?" · "+esc(b.staff):""}${b.mobile||b.hasMobile?" · 📱":""}${b.status==="Voided"?" · VOIDED":""}</span></span><span class="r"><span class="amt">${rs(b.total)}</span> <span class="m">${esc(b.mode)}</span></span></button>`).join("")}</div>
     ${s.staff.length?`<div class="sec">By staff</div>`+listBox(s.staff.map(([n,v])=>`<div class="li"><span>${esc(n)} <span class="m">${bl(v.n)}</span></span><b>${rs(v.t)}</b></div>`)):""}
     <div class="sec">Plates sold</div>
-    ${listBox([["Momos",P.momos],["Burgers",P.burgers],["Sandwiches",P.sandwiches],["Cigar rolls",P.rolls],["Pao Bhaji",P.pao],["Fries",P.fries],["Nachos",P.nachos],["Drinks"+(s.free?` <span class="m">(incl. ${s.free} free)</span>`:""),P.drinks]].filter(r=>r[1]).map(r=>liRow(r[0],pl(r[1]))))}
+    ${listBox([["Momos",P.momos],["Burgers",P.burgers],["Sandwiches",P.sandwiches],["Cigar rolls",P.rolls],["Pao Bhaji",P.pao],["Fries",P.fries],["Nachos",P.nachos],["Dimsum",P.dimsum],["Combos",P.combos],["Drinks"+(s.free?` <span class="m">(incl. ${s.free} free)</span>`:""),P.drinks]].filter(r=>r[1]).map(r=>liRow(r[0],pl(r[1]))))}
     ${s.filling.length?`<div class="sec">Momos by filling</div>`+listBox(s.filling.map(r=>`<div class="li"><span>${esc(r[0])}</span><span class="r"><b>${pl(r[1])} plates</b> <span class="m">${pl(r[1]*8)} pcs</span></span></div>`)):""}
     ${s.dish.length?`<div class="sec">Momos by dish</div>`+listBox(s.dish.map(r=>liRow(esc(r[0]),pl(r[1])))):""}
     ${groups.map(g=>`<div class="sec">${g[0]}</div>`+listBox(g[1].map(r=>liRow(esc(r[0]),pl(r[1]))))).join("")}
@@ -1468,7 +1496,7 @@ function summaryBody(s){
     ${sumState==="ok"?`<p class="note" style="color:var(--muted);margin:10px 4px">Includes every bill uploaded by all phones. Before closing, open the app on each phone with internet so its bills are included.</p>`:""}`;
 }
 $("sumBody").addEventListener("click",e=>{const r=e.target.closest("[data-bid]");if(!r)return;const b=sumList.find(x=>x.id===r.dataset.bid);if(b)openDetail(b);});
-function openSummary(date){sumDate=date||businessDate(new Date());sumList=[];S.set("reopen","sum");openLayer("sumLayer");loadSummary();}
+function openSummary(date){if(me.admin)catchUp();sumDate=date||businessDate(new Date());sumList=[];S.set("reopen","sum");openLayer("sumLayer");loadSummary();}
 $("sumBtn").addEventListener("click",()=>openSummary());
 // keep the summary fresh while it's open
 setInterval(()=>{if(isOpen("sumLayer")&&!isOpen("detLayer")&&sumState!=="loading"&&document.visibilityState==="visible")loadSummary(true);},60000);
@@ -1479,7 +1507,7 @@ function shareSummary(s){
   const txt=`*${cfg.shop} – Sales summary*\nDate: ${fmtDate(sumDate)}\n${sumState==="ok"?"All phones":"This phone only"}\n\nBills: ${s.list.length}\n*Total: ${rs(s.total)}*\nAverage order: ${rs(s.avg)}\nUPI: ${rs(s.upi)} (${bl(s.upiN)})\nCash: ${rs(s.cash)} (${bl(s.cashN)})\nEvening menu: ${rs(s.ev)} (${bl(s.evN)})\nNight menu: ${rs(s.nt)} (${bl(s.ntN)})\n`+
     (s.most?`Most sold: ${s.most[0]} (${pl(s.most[1])})\n`:"")+
     sec("By staff",s.staff,([n,v])=>`${n}: ${rs(v.t)} (${bl(v.n)})`)+
-    sec("Plates sold",[["Momos",P.momos],["Burgers",P.burgers],["Sandwiches",P.sandwiches],["Cigar rolls",P.rolls],["Pao Bhaji",P.pao],["Fries",P.fries],["Nachos",P.nachos],["Drinks",P.drinks]].filter(r=>r[1]),r=>`${r[0]}: ${pl(r[1])}`)+
+    sec("Plates sold",[["Momos",P.momos],["Burgers",P.burgers],["Sandwiches",P.sandwiches],["Cigar rolls",P.rolls],["Pao Bhaji",P.pao],["Fries",P.fries],["Nachos",P.nachos],["Dimsum",P.dimsum],["Combos",P.combos],["Drinks",P.drinks]].filter(r=>r[1]),r=>`${r[0]}: ${pl(r[1])}`)+
     sec("Momos by filling (plates / pcs)",s.filling,r=>`${r[0]}: ${pl(r[1])} / ${pl(r[1]*8)} pcs`)+
     sec("Momos by dish",s.dish,r=>`${r[0]}: ${pl(r[1])}`)+
     sec("Burgers",s.burgers,r=>`${r[0]}: ${pl(r[1])}`)+
@@ -1551,8 +1579,8 @@ async function doVoid(){
     try{const c=await getDoc("contacts/"+b.bdate);mob=c&&c.m&&c.m[b.id]||"";if(mob)await D("customers/"+mob).update({["bills."+b.id]:FV().delete()});}catch(e){}
     updateBand(b.bdate);
     const loc=bills.find(x=>x.id===b.id);
-    if(loc){loc.status="Voided";loc.voidReason=voidReason;loc.voidedAt=stamp;if(platform.liveCopy)loc.synced=false;S.set("bills",bills);}
-    if(platform.liveCopy&&local.sheetUrl){try{await sheetPost({bills:[Object.assign(payloadBill(Object.assign({},b,{lines:b.lines||[]})),{mobile:mob,status:"Voided",voidReason,voidedAt:stamp})]});}catch(e){}}
+    if(loc){loc.status="Voided";loc.voidReason=voidReason;loc.voidedAt=stamp;if(mirrorOn())loc.synced=false;S.set("bills",bills);}
+    if(mirrorOn()&&local.sheetUrl){try{await sheetPost({bills:[Object.assign(payloadBill(Object.assign({},b,{lines:b.lines||[]})),{mobile:mob,status:"Voided",voidReason,voidedAt:stamp})]});}catch(e){}}
   }catch(e){hint.textContent=e.message||"Could not void";btn.disabled=false;btn.textContent="Void bill";return;}
   b.status="Voided";b.voidReason=voidReason;
   closeLayer();toast("Bill voided",3000);renderHeader();loadSummary();
@@ -1752,7 +1780,7 @@ async function doPunchSync(){
     const cut=Date.now()-40*864e5;S.set("punches",all.filter(p=>!(p.fbSynced&&p.synced)||Date.parse(p.time.replace(" ","T"))>cut));
     const row=p=>[p.id,p.bdate,p.worker,p.type,p.time,p.device||"",p.byName||"",p.other?"Yes":"",p.lat,p.lng,p.acc,p.dist,"",""];
     mirror("punch",pend.filter(p=>p.loc!=="kitchen").map(row));mirror("kpunch",pend.filter(p=>p.loc==="kitchen").map(row));
-    pend.filter(p=>p.loc!=="kitchen").forEach(p=>{if(platform.liveCopy)p.synced=true;});S.set("punches",S.get("punches",[]).map(x=>pend.find(y=>y.id===x.id)||x));
+    pend.filter(p=>p.loc!=="kitchen").forEach(p=>{if(mirrorOn())p.synced=true;});S.set("punches",S.get("punches",[]).map(x=>pend.find(y=>y.id===x.id)||x));
   }catch(e){}
   renderHeader();
   if(curSection==="attendance"){loadMyMonth();}
@@ -1794,7 +1822,7 @@ function employeeHTML(d,o){
     <div class="stats">
       <div class="stat"><div class="k">Days present</div><div class="v">${present}</div><div class="s">${loc==="kitchen"?"🍳 Kitchen":"🏪 Outlet"}</div></div>
       <div class="stat"><div class="k">Leaves taken</div><div class="v">${absent}</div><div class="s">this month so far</div></div>
-      ${outlet?`<div class="stat"><div class="k">Late minutes</div><div class="v">${late}</div><div class="s">${early?`+ ${early} min left early`:"total so far"}</div></div>
+      ${outlet?`<div class="stat"><div class="k">Late time</div><div class="v">${fmtDur(late)}</div><div class="s">${early?`+ ${fmtDur(early)} left early`:"total so far"}</div></div>
       <div class="stat"><div class="k">Incentives</div><div class="v">${rs(inc)}</div><div class="s">target days</div></div>`:""}
     </div>
     ${o.payBox||""}
@@ -1802,7 +1830,7 @@ function employeeHTML(d,o){
     ${o.owner?`<p class="note" style="color:var(--muted);margin:0 4px 6px">Tap ✏️ to change a day. Your changes replace the recorded times and the calculated incentive, and salary is recalculated from them.</p>`:""}
     ${rows.length?`<div class="scroll-x"><table class="tbl"><tr><th>Date</th><th>In</th><th>Out</th>${outlet?`<th class="num">Late</th><th class="num">Total</th><th class="num">Incentive</th>`:""}${o.owner?"<th></th>":""}</tr>`+
       rows.slice().reverse().map(r=>`<tr><td>${esc(r.date.slice(8))} ${esc(new Date(r.date+"T12:00:00").toLocaleDateString("en-IN",{weekday:"short"}))}${r.flags.edited?' <span class="m">✎</span>':""}</td>${r.present
-        ?`<td>${r.inT?fmtClock(r.inT):"–"}</td><td>${r.outT?fmtClock(r.outT):(r.flags.missedOut?'<span class="flag">missed</span>':"–")}</td>${outlet?`<td class="num">${r.late||""}</td><td class="num">${r.runLate}</td><td class="num">${r.incentive?rs(r.incentive):""}${r.incSet?" ✎":""}</td>`:""}`
+        ?`<td>${r.inT?fmtClock(r.inT):"–"}</td><td>${r.outT?fmtClock(r.outT):(r.flags.missedOut?'<span class="flag">missed</span>':"–")}</td>${outlet?`<td class="num">${r.late?fmtDur(r.late):""}</td><td class="num">${fmtDur(r.runLate)}</td><td class="num">${r.incentive?rs(r.incentive):""}${r.incSet?" ✎":""}</td>`:""}`
         :`<td colspan="${outlet?5:2}"><span class="flag info">Leave</span>${r.incSet&&r.incentive?" · "+rs(r.incentive)+" ✎":""}</td>`}${o.owner?`<td><button class="mini" data-ed="${r.date}" aria-label="Edit ${esc(r.date)}">✏️</button></td>`:""}</tr>`).join("")+`</table></div>`
       :`<div class="list"><div class="empty">No days yet this month</div></div>`}
     <div class="sec">Advances <span class="m" style="font-weight:600">· cycle 8th to 7th, settled in the salary on the 7th</span></div>
@@ -1854,7 +1882,7 @@ let stockDraft={},stockWeekData={},stockErr="",stockDraftKey="";
 const skey=(s,i)=>s+"|"+i;
 const stockLoc=()=>curView==="kitchen"?"kitchen":"outlet";
 const stockList=loc=>((cfg.stockLists||{})[loc||stockLoc()])||[];
-function openStock(){renderStock();loadStockWeek();}
+function openStock(){renderStock();loadStockWeek();if(stockLoc()==="kitchen")loadDeliv();}
 function weekDates(){const o=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);o.push(ymd(d));}return o;}
 async function loadStockWeek(loc){
   loc=loc||stockLoc();
@@ -1870,11 +1898,12 @@ async function loadStockWeek(loc){
 function stockCounts(loc){return stockWeekData[loc||stockLoc()]||{};}
 function renderStock(){
   const v=$("stockView"),td=ymd(new Date()),loc=stockLoc();if(!v)return;
+  if(loc==="kitchen"&&stockMode==="deliv"){renderDeliv(v);return;}
   if(stockDraftKey!==loc+td){stockDraft={};stockDraftKey=loc+td;}
   const counts=stockCounts(loc),todays=counts[td];
   const prevDate=Object.keys(counts).filter(d=>d<td).sort().pop(),prev=prevDate?counts[prevDate]:null;
   if(todays&&!Object.keys(stockDraft).length)Object.assign(stockDraft,todays.values);
-  let h=`<div class="att-card" style="text-align:left"><div class="state" style="font-size:22px">Morning stock count · ${loc==="kitchen"?"🍳 Kitchen":"🏪 Outlet"}</div>
+  let h=(loc==="kitchen"?stockModeBar():"")+`<div class="att-card" style="text-align:left"><div class="state" style="font-size:22px">Morning stock count · ${loc==="kitchen"?"🍳 Kitchen":"🏪 Outlet"}</div>
     <div class="sub">${esc(fmtDate(td))}${todays?` · counted by ${esc(todays.by)} at ${esc(fmtClock(td+" "+todays.time))}. Saving again replaces it.`:""}</div></div>`;
   if(stockErr)h+=`<div class="status bad">${esc(stockErr)}</div>`;
   h+=stockList(loc).map(sec=>`<div class="st-sec"><h3>${esc(sec.name)}${sec.type==="yesno"?' <span class="m" style="font-weight:700">Chahiye? ✔/✘</span>':""}</h3>${sec.items.map(it=>{
@@ -2050,8 +2079,8 @@ function showB2BBill(b){
    OWNER / MANAGER AREA
    ========================================================= */
 let ownTab="sales",ownCache={},syncJobs=0;
-const ADMIN_TABS=[["sales","📊 Sales"],["targets","🎯 Targets"],["insights","📈 Insights"],["staff","👥 Staff"],["attendance","🕒 Attendance"],["advances","💵 Advances"],["payroll","🧮 Salary"],["meals","🍽 Meals"],["stocklist","📦 Stock"],["b2badm","🧾 B2B"],["winback","💬 Win-back"],["customers","📇 Customer No."],["settings","⚙ Settings"]];
-const MANAGER_TABS=[["sales","📊 Sales"],["targets","🎯 Targets"],["insights","📈 Insights"],["staff","👥 Staff"],["attendance","🕒 Attendance"],["advances","💵 Advances"],["meals","🍽 Meals"],["stocklist","📦 Stock"],["b2badm","🧾 B2B"]];
+const ADMIN_TABS=[["sales","📊 Sales"],["targets","🎯 Targets"],["insights","📈 Insights"],["staff","👥 Staff"],["attendance","🕒 Attendance"],["advances","💵 Advances"],["payroll","🧮 Salary"],["meals","🍽 Meals"],["stocklist","📦 Stock"],["recon","⚖️ Stock check"],["b2badm","🧾 B2B"],["winback","💬 Win-back"],["customers","📇 Customer No."],["settings","⚙ Settings"]];
+const MANAGER_TABS=[["sales","📊 Sales"],["targets","🎯 Targets"],["insights","📈 Insights"],["staff","👥 Staff"],["attendance","🕒 Attendance"],["advances","💵 Advances"],["meals","🍽 Meals"],["stocklist","📦 Stock"],["recon","⚖️ Stock check"],["b2badm","🧾 B2B"]];
 const RO=()=>!me.admin;   // manager: read-only
 const clone=o=>JSON.parse(JSON.stringify(o));
 const monthName=m=>{const [y,mo]=m.split("-").map(Number);return new Date(y,mo-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});};
@@ -2075,6 +2104,7 @@ function bgSave(job,undo,after){
 const dropCache=prefix=>Object.keys(ownCache).forEach(k=>{if(k.indexOf(prefix)===0)delete ownCache[k];});
 function openOwner(){
   if(!(me.admin||isManager()))return;
+  if(me.admin)catchUp();
   ownTab="sales";renderOwner();openLayer("ownLayer");
 }
 function renderOwner(){
@@ -2083,7 +2113,7 @@ function renderOwner(){
   $("ownTabs").innerHTML=tabs.map(t=>`<button class="tab${t[0]===ownTab?" on":""}" data-ot="${t[0]}">${t[1]}</button>`).join("");
   $("ownTabs").classList.remove("hidden");
   return ({sales:renderSalesTab,targets:renderTargetsTab,insights:renderInsightsTab,staff:renderStaffTab,attendance:renderAttTab,advances:renderAdvTab,
-    payroll:renderPayTab,meals:renderMealsTab,stocklist:renderStockTab,b2badm:renderB2BAdmin,winback:renderWinback,customers:renderCustomersTab,settings:renderSettingsTab})[ownTab]();
+    payroll:renderPayTab,meals:renderMealsTab,stocklist:renderStockTab,recon:renderReconTab,b2badm:renderB2BAdmin,winback:renderWinback,customers:renderCustomersTab,settings:renderSettingsTab})[ownTab]();
 }
 $("ownTabs").addEventListener("click",e=>{const b=e.target.closest("[data-ot]");if(!b)return;ownTab=b.dataset.ot;renderOwner();$("ownBody").scrollTop=0;});
 $("ownBtn").addEventListener("click",openOwner);
@@ -2342,8 +2372,8 @@ async function openEmployee(staffId){
 const dShort=s=>{const x=new Date(s+"T12:00:00");return x.getDate()+" "+x.toLocaleDateString("en-IN",{month:"short"});};
 function slipText(d,r){
   const done=r.complete||r.locked,outlet=r.loc!=="kitchen";
-  const lates=r.days.filter(x=>x.present&&x.late).map(x=>`${dShort(x.date)} (${x.late} min)`);
-  const earlies=r.days.filter(x=>x.present&&x.early).map(x=>`${dShort(x.date)} (${x.early} min)`);
+  const lates=r.days.filter(x=>x.present&&x.late).map(x=>`${dShort(x.date)} (${fmtDur(x.late)})`);
+  const earlies=r.days.filter(x=>x.present&&x.early).map(x=>`${dShort(x.date)} (${fmtDur(x.early)})`);
   const absents=r.days.filter(x=>!x.present).map(x=>dShort(x.date));
   const incs=r.days.filter(x=>x.incentive).map(x=>`${dShort(x.date)} ${rs(x.incentive)}`);
   const advs=(r.advanceList||[]).map(a=>`${dShort(a.date)} ${rs(a.amount)}`);
@@ -2351,12 +2381,12 @@ function slipText(d,r){
   t+=done?`Period: 1–${r.daysInMonth} ${new Date(d.month+"-01T12:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"})}\n${r.locked?"Status: Paid":"Payment date: "+fmtDate(shiftMonth(d.month,1)+"-07")}\n`:`*Statement till ${fmtDate(ymd(new Date()))}* (month in progress)\n`;
   t+=`\n*Attendance*\nDays present: ${r.present}${done?` of ${r.employed}`:` of ${r.counted} so far`}\nLeaves taken: ${r.paidLeaves+r.unpaid} (paid ${r.paidLeaves}, unpaid ${r.unpaid})\n`;
   if(absents.length)t+=`Absent on: ${absents.join(", ")}\n`;
-  if(outlet){t+=`Late: ${r.late} min${lates.length?" – "+lates.join(", "):""}\nLeft early: ${r.early} min${earlies.length?" – "+earlies.join(", "):""}\n`;}
+  if(outlet){t+=`Late: ${fmtDur(r.late)}${lates.length?" – "+lates.join(", "):""}\nLeft early: ${fmtDur(r.early)}${earlies.length?" – "+earlies.join(", "):""}\n`;}
   t+=`\n*Earnings*\n`+(done?`Monthly salary: ${rs(r.salary)}\n`:`Earned for ${r.present+r.paidLeaves} day${r.present+r.paidLeaves===1?"":"s"}: ${rs(Math.round(r.salary-r.absenceCut))}\n`);
   if(outlet)t+=`Incentives: ${rs(r.incentives)}${incs.length?" – "+incs.join(", "):""}\n`;
   if(done&&r.extra)t+=`Worked on leave days (${r.unused}): ${rs(Math.round(r.extra))}\n`;
   t+=`\n*Deductions*\n`+(done?`Unpaid days (${r.unpaid}): ${rs(Math.round(r.absenceCut))}\n`:"")+
-     (outlet?`Late / early (${r.late+r.early} min): ${rs(Math.round(r.timeCut))}\n`:"")+`Advances: ${rs(r.advances)}${advs.length?" – "+advs.join(", "):""}\n`;
+     (outlet?`Late / early (${fmtDur(r.late+r.early)}): ${rs(Math.round(r.timeCut))}\n`:"")+`Advances: ${rs(r.advances)}${advs.length?" – "+advs.join(", "):""}\n`;
   return t+`\n*Net pay: ${rs(r.net)}*`;
 }
 async function markPaid(month,r,on){
@@ -2397,7 +2427,7 @@ function drawAttTab(d){
     <div class="datebar"><button id="aPrev" aria-label="Previous day">‹</button><b>${isToday?"Today":esc(fmtDate(d.date))}</b><button id="aNext" aria-label="Next day" ${d.date>=today?"disabled style='opacity:.3'":""}>›</button></div>
     <p class="note" style="color:var(--muted);margin:0 4px 10px">Shift from ${esc(locCfg(d.loc).start)}${d.loc==="kitchen"?" · times recorded, no late cuts":""}.${RO()?"":" Tap a person to correct the day."}</p>
     ${rows.filter(r=>r.st.active!==false||r.present).map((r,i)=>`<button class="wcard" data-ar="${i}"><div class="top"><span>${esc(r.st.name)}</span><span>${r.inT?fmtClock(r.inT):"–"} → ${r.outT?fmtClock(r.outT):"–"}</span></div>
-      <div class="meta">${r.late?`Late ${r.late} min · `:""}${r.early?`Left early ${r.early} min · `:""}${flagChips(r,isToday)}</div></button>`).join("")||'<div class="list"><div class="empty">No staff here yet</div></div>'}
+      <div class="meta">${r.late?`Late ${fmtDur(r.late)} · `:""}${r.early?`Left early ${fmtDur(r.early)} · `:""}${flagChips(r,isToday)}</div></button>`).join("")||'<div class="list"><div class="empty">No staff here yet</div></div>'}
     <div class="sec">Every entry this day</div>
     ${rows.some(r=>r.punches.length)?`<div class="scroll-x"><table class="tbl"><tr><th>Time</th><th>Person</th><th></th><th>Marked by</th><th class="num">Distance</th></tr>${rows.flatMap(r=>r.punches.map(p=>({p,n:r.st.name}))).sort((a,b)=>a.p.time<b.p.time?-1:1).map(({p,n})=>`<tr><td>${fmtClock(p.time)}</td><td>${esc(n)}</td><td>${p.type==="IN"?"In":"Out"}</td><td>${esc(p.byName||"")}${p.other?' <span class="flag">⚠</span>':""}</td><td class="num">${p.dist==null?"":esc(p.dist)+" m"}</td></tr>`).join("")}</table></div>`:'<div class="list"><div class="empty">No entries</div></div>'}`;
   $("ownBody").querySelectorAll("[data-al]").forEach(b=>b.onclick=()=>{attLoc=b.dataset.al;renderAttTab();});
@@ -2500,7 +2530,7 @@ function renderPayTab(){if(!payMonth)payMonth=defaultPayMonth();const m=payMonth
 function drawPayTab(d){
   const status=d.locked?'<div class="status">✓ Marked paid. These figures are locked.</div>':d.complete?'<div class="status">Month complete. Check the figures, pay on the 7th, then mark it paid.</div>':'<div class="status">Month in progress: figures so far, based on days already worked.</div>';
   $("ownBody").innerHTML=monthNav("m",d.month)+status+d.rows.map((r,i)=>`<div class="wcard"><div class="tap" data-pr="${i}"><div class="top"><span>${esc(r.worker)} <span class="m">${r.loc==="kitchen"?"🍳":"🏪"}</span></span><span class="big-num" style="font-size:22px;${r.net<0?"color:#C62828":""}">${rs(d.complete||r.locked?r.net:r.net)}</span></div>
-      <div class="meta">Present ${r.present} · leaves ${r.paidLeaves+r.unpaid} (paid ${r.paidLeaves}, unpaid ${r.unpaid})${r.loc==="outlet"?` · late/early ${r.late+r.early} min`:""}</div>
+      <div class="meta">Present ${r.present} · leaves ${r.paidLeaves+r.unpaid} (paid ${r.paidLeaves}, unpaid ${r.unpaid})${r.loc==="outlet"?` · late/early ${fmtDur(r.late+r.early)}`:""}</div>
       <div class="meta">${d.complete||r.locked?`${rs(r.salary)} − ${rs(Math.round(r.absenceCut))} unpaid${r.timeCut?` − ${rs(Math.round(r.timeCut))} late/early`:""}${r.incentives?` + ${rs(r.incentives)} incentive`:""}${r.extra?` + ${rs(Math.round(r.extra))} leave days worked`:""} − ${rs(r.advances)} advance`
         :`Earned so far ${rs(Math.round(r.salary-r.absenceCut))}${r.timeCut?` − ${rs(Math.round(r.timeCut))} late/early`:""}${r.incentives?` + ${rs(r.incentives)} incentive`:""} − ${rs(r.advances)} advance`}</div></div>
       <div class="chips" style="margin:10px 0 0"><button class="chip wa" data-slip="${i}">WhatsApp salary slip</button><button class="chip" data-emp="${esc(r.staffId)}">Employee page</button>
@@ -2788,6 +2818,7 @@ function renderSettingsTab(){
     <div class="sec">Locations and shifts</div>${locBox("outlet")}${locBox("kitchen")}
     <div class="sec">Customers and salary</div>
     ${f("sWbDays","Win-back: customers not seen for (days)",cfg.winbackDays,"","tel","numeric")}
+    ${f("sRecThr","Stock check: highlight a difference above (% of delivered)",cfg.recThreshold,"","tel","numeric")}
     ${f("sStartMonth","Salary tracking starts from",cfg.payrollStart||"","Months before this are treated as already paid.","month")}
     ${f("sTrackFrom","Attendance counted from",cfg.trackFrom||"","Days before this count as worked (no record), never as leave. Set automatically by the history copy.","date")}
     <div class="sec">This phone</div>
@@ -2813,7 +2844,7 @@ function renderSettingsTab(){
 }
 async function saveSettingsTab(){
   const v=id=>$(id)?$(id).value.trim():"",h=$("sHint");
-  const ev=parseInt(v("sEvery"),10),mn=parseInt(v("sMin"),10),wb=parseInt(v("sWbDays"),10);
+  const ev=parseInt(v("sEvery"),10),mn=parseInt(v("sMin"),10),wb=parseInt(v("sWbDays"),10),rt=parseFloat(v("sRecThr"));
   if(v("sUpi")&&!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(v("sUpi"))){h.textContent="Check the UPI ID. It should look like name@bank.";return;}
   if(!(ev>=0)||!(mn>=0)||!(wb>=1)){h.textContent="Check the reward and win-back numbers.";return;}
   const locs={};
@@ -2823,7 +2854,7 @@ async function saveSettingsTab(){
     locs[loc]=Object.assign({},locCfg(loc),{radius:r,start:v("s_"+loc),grace:g,minutes:Math.round(hr*60)},newLoc[loc]||{});
   }
   const next=pickShared(Object.assign({},cfg,{shop:v("sShop")||"Momos BC",upi:v("sUpi"),payee:v("sPayee"),ownerWa:v("sWa"),kitchenWa:v("sKitchen"),
-    rewardEvery:ev,rewardMin:mn,billMsg:$("sMsg").value.trim(),winbackDays:wb,payrollStart:v("sStartMonth"),trackFrom:v("sTrackFrom"),locations:Object.assign({},cfg.locations,locs)}));
+    rewardEvery:ev,rewardMin:mn,billMsg:$("sMsg").value.trim(),winbackDays:wb,recThreshold:rt>=0?rt:5,payrollStart:v("sStartMonth"),trackFrom:v("sTrackFrom"),locations:Object.assign({},cfg.locations,locs)}));
   const base=settingsBase||pickShared(cfg),changes={};
   Object.keys(next).forEach(k=>{if(JSON.stringify(next[k])!==JSON.stringify(base[k]))changes[k]=next[k];});
   local={sheetUrl:v("sUrl"),token:v("sTok")};S.set("local",local);
@@ -2840,7 +2871,8 @@ function renderSwitchPanel(box){
   box.innerHTML=`<div class="card">
     <dl class="info"><dt>Everyone uses</dt><dd>${mode==="firebase"?"🔥 Firebase app":"📄 Sheet app"}</dd>
       <dt>Live copy to Sheet</dt><dd>${platform.liveCopy?"On":"Off"}</dd>
-      <dt>History copied</dt><dd>${esc(platform.copiedAt||"Not yet")}</dd></dl>
+      <dt>History copied</dt><dd>${esc(platform.copiedAt||"Not yet")}</dd>
+      <dt>Kept in step with Sheet</dt><dd>${F.get("sheetPin","")?"Yes, every 5 min"+(F.get("lastTail","")?" · last "+esc(fmtClock(F.get("lastTail",""))):""):"No – run a copy to start"}</dd></dl>
     ${!local.sheetUrl?`<div class="status bad">Fill in the old Google Sheet link and secret above, then Save, to use these steps.</div>`:""}
     <div class="field"><label for="swPin">Sheet owner PIN (needed for these steps)</label><input id="swPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
     <div class="hint info" id="swMsg"></div>
@@ -2857,7 +2889,7 @@ function renderSwitchPanel(box){
   const msg=(t,c)=>{const m=$("swMsg");if(m){m.className="hint "+(c||"info");m.textContent=t;}};
   const pin=()=>{const p=$("swPin").value;if(!p){msg("Enter the Sheet owner PIN first","warn");return null;}return p;};
   const run=async(fn)=>{if(swBusy)return;const p=pin();if(!p)return;swBusy=true;try{await fn(p,msg);}catch(e){msg(e.message||String(e),"warn");}finally{swBusy=false;}};
-  if($("swCopy"))$("swCopy").onclick=()=>run(async(p,m)=>{await copyHistory(p,m,platform.copiedAt?3:0);});
+  if($("swCopy"))$("swCopy").onclick=()=>run(async(p,m)=>{await copyHistory(p,m,platform.copiedAt?3:0);F.set("sheetPin",p);startAdminJobs();});
   if($("swConnect"))$("swConnect").onclick=()=>run(async(p,m)=>{
     const on=!platform.fbConnect,d=await sheetPost({action:"owner",op:"setPlatform",pin:p,fbConnect:on});if(!d.ok)throw new Error(d.error);
     await D("meta/platform").set({fbConnect:on},{merge:true});m(on?"Done. Each phone on the Sheet app shows \"Connect your Google account\". Approve people in 👥 Staff.":"Stopped asking.","ok");
@@ -2892,18 +2924,23 @@ async function connectionReport(){
 }
 
 /* ---------- copy from the Sheet (safe to run again: everything is matched by its ID) ---------- */
-async function sheetDump(pin,tab,msg){
-  let rows=[],off=0,head=null;
+let tailOff=F.get("tailOff",{}),tailRun={};
+async function sheetDump(pin,tab,msg,from){
+  let rows=[],off=from||0,head=null;
   do{const d=await sheetPost({action:"owner",op:"dump",pin,tab,offset:off,limit:1500},90000);if(!d.ok)throw new Error(d.error||"Sheet error");
-    head=d.headers;rows=rows.concat(d.rows);off=d.next;if(msg)msg(`Reading ${tab.toLowerCase()} from the Sheet… ${rows.length} of ${d.total}`);}while(off!==null&&off!==undefined);
+    head=d.headers;rows=rows.concat(d.rows);off=d.next;tailRun[tab]=d.total;if(msg)msg(`Reading ${tab.toLowerCase()} from the Sheet… ${rows.length} of ${d.total}`);}while(off!==null&&off!==undefined);
   const ix={};(head||[]).forEach((h,i)=>{ix[h]=i;});
   return rows.map(r=>{const o={};Object.keys(ix).forEach(k=>{o[k]=r[ix[k]];});return o;});
 }
 const sTxt=v=>v===null||v===undefined?"":String(v);
 async function inChunks(list,n,fn){for(let i=0;i<list.length;i+=n)await Promise.all(list.slice(i,i+n).map(fn));}
-async function copyHistory(pin,msg,recentDays){
+async function copyHistory(pin,msg,recentDays,tail){
   if(!local.sheetUrl)throw new Error("Fill in the old Google Sheet link and secret first");
-  const since=recentDays?shiftDate(businessDate(new Date()),-recentDays):"";
+  const since=tail?"":recentDays?shiftDate(businessDate(new Date()),-recentDays):"";
+  if(tail)recentDays=recentDays||1;
+  // tail: read only the newest rows of each tab (a few hundred back, to catch voids and corrections)
+  const from=tab=>tail?Math.max(0,(tailOff[tab]||0)-(tab==="ADV"||tab==="SALES"?100000:300)):0;
+  tailRun={};
   msg("Reading settings and staff from the Sheet…");
   const pr=await sheetPost({action:"owner",op:"props",pin},60000);if(!pr.ok)throw new Error(pr.error||"Wrong PIN");
   // staff: Sheet profiles → staff list + private pay documents
@@ -2925,7 +2962,7 @@ async function copyHistory(pin,msg,recentDays){
       locations:L,staffList:list,ladder,payrollStart:pr.payrollStart||""});
   }
   // bills → day documents, totals, customer numbers, visit counts
-  const B=(await sheetDump(pin,"BILLS",msg)).filter(r=>!since||sTxt(r["Business date"])>=since);
+  const B=(await sheetDump(pin,"BILLS",msg,from("BILLS"))).filter(r=>!since||sTxt(r["Business date"])>=since);
   const byDay={};B.forEach(r=>{const d=sTxt(r["Business date"]);(byDay[d]=byDay[d]||[]).push(r);});
   const dayKeys=Object.keys(byDay).sort();let n=0;
   await inChunks(dayKeys,4,async d=>{
@@ -2948,7 +2985,7 @@ async function copyHistory(pin,msg,recentDays){
     n++;msg(`Copying bills… ${n} of ${dayKeys.length} days`);
   });
   // attendance and corrections
-  const A=(await sheetDump(pin,"ATT",msg)).filter(r=>(!since||sTxt(r["Business date"])>=since)&&String(r["Clock check"]||"").indexOf("Rejected")!==0);
+  const A=(await sheetDump(pin,"ATT",msg,from("ATT"))).filter(r=>(!since||sTxt(r["Business date"])>=since)&&String(r["Clock check"]||"").indexOf("Rejected")!==0);
   const att={};A.forEach(r=>{const id=idOf(r["Worker"]);if(!id)return;const d=sTxt(r["Business date"]),k=id+"_"+monthOf(d);
     ((att[k]=att[k]||{})[d]=att[k][d]||[]).push({id:sTxt(r["Punch ID"]),type:sTxt(r["Type"]),time:sTxt(r["Time"]),device:sTxt(r["Phone code"]),by:"",byName:sTxt(r["Phone of"]),
       other:r["For someone else"]==="Yes",lat:r["Latitude"]===""?null:Number(r["Latitude"]),lng:r["Longitude"]===""?null:Number(r["Longitude"]),acc:r["Accuracy (m)"]===""?null:Number(r["Accuracy (m)"]),dist:r["Distance (m)"]===""?null:Number(r["Distance (m)"])});});
@@ -2959,30 +2996,34 @@ async function copyHistory(pin,msg,recentDays){
     Object.keys(att[k]).forEach(d=>{const have=((ex.days&&ex.days[d]&&ex.days[d].p)||[]),ids=new Set(have.map(p=>p.id));days[d]={p:have.concat(att[k][d].filter(p=>!ids.has(p.id)))};});
     await D("att/"+k).set({staffId:k.split("_")[0],days},{merge:true});
   });
-  const E=(await sheetDump(pin,"EDITS",msg)).filter(r=>!since||sTxt(r["Business date"])>=since),ed={};
+  const E=(await sheetDump(pin,"EDITS",msg,from("EDITS"))).filter(r=>!since||sTxt(r["Business date"])>=since),ed={};
   E.forEach(r=>{const id=idOf(r["Worker"]);if(!id)return;const d=sTxt(r["Business date"]),k=id+"_"+monthOf(d),e={status:sTxt(r["Status"]),inT:sTxt(r["Check-in"]),outT:sTxt(r["Check-out"]),reason:sTxt(r["Reason"]),at:sTxt(r["Edited at"]),by:"admin"};
     const cur=(ed[k]=ed[k]||{})[d];if(!cur||e.at>=cur.at)ed[k][d]=e;});
-  await inChunks(Object.keys(ed),6,k=>D("attEdits/"+k).set({staffId:k.split("_")[0],days:ed[k]},{merge:true}));
+  await inChunks(Object.keys(ed),6,async k=>{
+    const ex=((await getDoc("attEdits/"+k))||{}).days||{},days={};
+    Object.keys(ed[k]).forEach(d=>{const e=ed[k][d],cur=ex[d];if(cur&&!(e.at>cur.at))return;days[d]=Object.assign(e,{inc:cur&&cur.inc!==undefined?cur.inc:null});});
+    if(Object.keys(days).length)await D("attEdits/"+k).set({staffId:k.split("_")[0],days},{merge:true});
+  });
   // advances
   msg("Copying advances…");
-  const V=(await sheetDump(pin,"ADV",msg)).filter(r=>!since||sTxt(r["Date"])>=since);
+  const V=(await sheetDump(pin,"ADV",msg,from("ADV"))).filter(r=>!since||sTxt(r["Date"])>=since);
   await inChunks(V,10,r=>{const id=sTxt(r["Advance ID"]);if(!id)return Promise.resolve();
     return D("advances/"+id).set({staffId:idOf(r["Worker"]),staffName:sTxt(r["Worker"]),date:sTxt(r["Date"]),amount:Number(r["Amount (₹)"])||0,by:sTxt(r["Added by"])||"Worker",
       note:sTxt(r["Note"]),month:sTxt(r["Settles in"])||settleMonthOf(sTxt(r["Date"])),status:sTxt(r["Status"])||"Active",reviewed:r["Reviewed"]==="Yes",at:sTxt(r["Changed at"])});});
   // staff meals
-  const M=(await sheetDump(pin,"MEALS",msg)).filter(r=>!since||sTxt(r["Business date"])>=since),meals={};
+  const M=(await sheetDump(pin,"MEALS",msg,from("MEALS"))).filter(r=>!since||sTxt(r["Business date"])>=since),meals={};
   M.forEach(r=>{let lines=[];try{lines=JSON.parse(r["Lines (data)"]||"[]");}catch(e){}const d=sTxt(r["Business date"]);
     (meals[monthOf(d)]=meals[monthOf(d)]||[]).push({id:sTxt(r["Meal ID"]),bdate:d,local:sTxt(r["Date & time"]),employee:sTxt(r["Employee"]),employeeId:idOf(r["Employee"]),device:sTxt(r["Phone code"]),
       byName:sTxt(r["Phone of"]),other:r["For someone else"]==="Yes",lines,value:Number(r["Value (₹)"])||0});});
   await inChunks(Object.keys(meals),3,async mo=>{const ex=(await getDoc("meals/"+mo))||{},ids=new Set((ex.list||[]).map(x=>x.id));
     await D("meals/"+mo).set({list:(ex.list||[]).concat(meals[mo].filter(x=>!ids.has(x.id)))},{merge:true});});
   // stock counts (outlet)
-  const K=(await sheetDump(pin,"STOCK",msg)).filter(r=>!since||sTxt(r["Date"])>=since),counts={};
+  const K=(await sheetDump(pin,"STOCK",msg,from("STOCK"))).filter(r=>!since||sTxt(r["Date"])>=since),counts={};
   K.forEach(r=>{const d=sTxt(r["Date"]),id=sTxt(r["Count ID"]),dk=(counts[d]=counts[d]||{}),c=dk[id]||(dk[id]={id,time:sTxt(r["Time"]),by:sTxt(r["Counted by"]),byId:"",values:{}});c.values[sTxt(r["Section"])+"|"+sTxt(r["Item"])]=sTxt(r["Value"]);});
   await inChunks(Object.keys(counts),5,async d=>{const ex=(await getDoc("stock/outlet_"+d))||{},ids=new Set((ex.counts||[]).map(x=>x.id));
     await D("stock/outlet_"+d).set({loc:"outlet",date:d,counts:(ex.counts||[]).concat(Object.values(counts[d]).filter(x=>!ids.has(x.id)))},{merge:true});});
   // actual sales entered by the owner
-  const Sx=(await sheetDump(pin,"SALES",msg)).filter(r=>!since||sTxt(r["Business date"])>=since),act={};
+  const Sx=(await sheetDump(pin,"SALES",msg,from("SALES"))).filter(r=>!since||sTxt(r["Business date"])>=since),act={};
   Sx.forEach(r=>{const d=sTxt(r["Business date"]),v=r["Actual sales (₹)"];((act[monthOf(d)]=act[monthOf(d)]||{}))[d]=v===""||v===null?FV().delete():Number(v);});
   await inChunks(Object.keys(act),4,mo=>D("sales/"+mo).set({actual:act[mo]},{merge:true}));
   // paid (locked) salary months
@@ -2998,27 +3039,206 @@ async function copyHistory(pin,msg,recentDays){
   const months=Array.from(new Set(dayKeys.map(monthOf))),ladder=(cfg.ladder||[]).slice().sort((a,b)=>a-b);
   if(ladder.length)await inChunks(months,2,async mo=>{const t=await monthTotals(mo),d={};t.days.forEach(x=>{let l=0;ladder.forEach(y=>{if(t.fin[x]>=y)l=y;});if(l)d[x]=l;});
     if(Object.keys(d).length)await D("bands/"+mo).set({d},{merge:true});});
-  await D("meta/platform").set({copiedAt:localStamp(new Date())},{merge:true});
+  tailOff=Object.assign({},tailOff,tailRun);F.set("tailOff",tailOff);
+  if(!tail)await D("meta/platform").set({copiedAt:localStamp(new Date())},{merge:true});
+  F.set("lastTail",localStamp(new Date()));
   ownCache={};
+  if(tail)return {bills:B.length,att:A.length,meals:M.length};
   msg(`✓ Copied: ${B.length} bills, ${A.length} attendance entries, ${V.length} advances, ${M.length} meals, ${Object.keys(counts).length} stock days.`,"ok");
 }
 
-/* ---------- trial week: copy any bill made on a phone still using the Sheet app ---------- */
-let catchTimer=null;
+/* ---------- keep the Firebase app in step with the Sheet (trial and live-copy week) ----------
+   The admin phone reads new Sheet rows every few minutes: bills, attendance, corrections, advances, meals, stock counts, actual sales. */
+let catchTimer=null,tailBusy=false;
 function startAdminJobs(){
   if(catchTimer)return;
-  catchTimer=setInterval(catchUp,3*60000);setTimeout(catchUp,15000);
+  setTimeout(()=>ensureRecItems().catch(()=>{}),3000);
+  catchTimer=setInterval(()=>catchUp(),5*60000);setTimeout(()=>catchUp(),8000);
 }
-async function catchUp(){
-  if(!me.admin||platform.mode!=="firebase"||!platform.liveCopy||!local.sheetUrl||!navigator.onLine)return;
-  try{
-    const bd=businessDate(new Date()),d=await sheetGet({action:"day",date:bd,device},20000);if(!d.ok)return;
-    const have=new Set((((await getDoc("days/"+bd))||{}).bills||[]).map(b=>b.id)),missing=(d.bills||[]).filter(b=>!have.has(b.id));
-    if(!missing.length)return;
-    const batch=db.batch();missing.forEach(b=>billWrites(batch,Object.assign({},b,{mobile:validMobile(b.mobile)?b.mobile:""})));
-    await batch.commit();
-  }catch(e){}
+async function catchUp(force){
+  const pin=F.get("sheetPin","");
+  if(tailBusy||!me.admin||!pin||!local.sheetUrl||!navigator.onLine||document.visibilityState!=="visible")return;
+  if(platform.mode==="firebase"&&!platform.liveCopy)return;
+  const last=F.get("lastTail","");if(!force&&last&&Date.now()-Date.parse(last.replace(" ","T"))<60000)return;
+  tailBusy=true;
+  try{const r=await copyHistory(pin,()=>{},1,true);
+    if(r&&(r.bills||r.att||r.meals)){if(isOpen("sumLayer")&&!isOpen("detLayer"))loadSummary(true);if(isOpen("ownLayer")&&ownTab!=="settings")renderOwner();}}
+  catch(e){if(/PIN/i.test(e.message||""))F.set("sheetPin","");}
+  finally{tailBusy=false;}
 }
+/* =========================================================
+   DELIVERIES  (kitchen → outlet; recorded on the Kitchen view's stock screen)
+   ========================================================= */
+let stockMode=F.get("stockMode","deliv"),delivDraft={},delivToday=null,delivDay="";
+function stockModeBar(){
+  return `<div class="chips" style="margin:0 0 10px;flex-wrap:nowrap"><button class="chip${stockMode==="deliv"?" on":""}" data-smode="deliv" style="flex:1;width:auto;margin:0">🚚 Delivered to outlet</button><button class="chip${stockMode==="count"?" on":""}" data-smode="count" style="flex:1;width:auto;margin:0">📋 Morning count</button></div>`;
+}
+async function loadDeliv(){
+  const td=ymd(new Date());if(delivDay!==td){delivDay=td;delivDraft={};delivToday=null;}
+  try{const d=await getDoc("deliv/"+td);delivToday=(d&&d.list)||[];}catch(e){delivToday=delivToday||[];}
+  if(stockLoc()==="kitchen"&&stockMode==="deliv")renderStock();
+}
+function renderDeliv(v){
+  const td=ymd(new Date());if(delivDay!==td){delivDay=td;delivDraft={};delivToday=null;loadDeliv();}
+  const list=stockList("kitchen").filter(s=>s.type!=="yesno");
+  const tot={};(delivToday||[]).forEach(x=>Object.keys(x.values||{}).forEach(k=>{tot[k]=(tot[k]||0)+(parseFloat(x.values[k])||0);}));
+  v.innerHTML=stockModeBar()+`<div class="att-card" style="text-align:left"><div class="state" style="font-size:22px">🚚 Delivered to outlet</div>
+    <div class="sub">${esc(fmtDate(td))} · enter what you are sending now. Each delivery is added to today's total.</div></div>`+
+    list.map(sec=>`<div class="st-sec"><h3>${esc(sec.name)}</h3>${sec.items.map(it=>{const k=skey(sec.name,it),val=delivDraft[k]===undefined?"":delivDraft[k];
+      return `<div class="st-row"><div class="nm">${esc(it)}${tot[k]?`<small>Sent today: ${esc(pl(tot[k]))}</small>`:""}</div><div class="st-step"><button data-dstep="${esc(k)}" data-d="-1" aria-label="Less">−</button><input data-dk="${esc(k)}" inputmode="decimal" value="${esc(val)}" aria-label="${esc(it)}"><button data-dstep="${esc(k)}" data-d="1" aria-label="More">+</button></div></div>`;}).join("")}</div>`).join("")+
+    `<div class="actions"><button class="big-btn" id="dvSave">Save delivery</button></div>
+    <div class="sec">Today's deliveries</div>${delivToday===null?`<div class="loading">Loading…</div>`:delivToday.length?delivToday.slice().reverse().map((x,i)=>`<div class="wcard"><div class="top"><span>${esc(fmtClock(td+" "+x.time))} · ${esc(x.by)}</span>${me.admin||x.byId===me.staffId?`<button class="chip" data-dvrm="${delivToday.length-1-i}">Remove</button>`:""}</div>
+      <div class="meta">${Object.keys(x.values).map(k=>esc(k.split("|").slice(1).join("|")+" ("+k.split("|")[0]+")")+": "+esc(x.values[k])).join(", ")}</div></div>`).join(""):`<div class="list"><div class="empty">Nothing sent yet today</div></div>`}`;
+  $("dvSave").onclick=saveDeliv;
+  v.querySelectorAll("[data-dvrm]").forEach(b=>b.onclick=async()=>{
+    const x=delivToday[+b.dataset.dvrm];
+    if(!await ask({title:"Remove this delivery?",text:"Use this only if it was entered by mistake.",yes:"Remove",no:"Keep",danger:true}))return;
+    try{await withTimeoutP(D("deliv/"+td).update({list:FV().arrayRemove(x)}),15000);delivToday=delivToday.filter(y=>y!==x);toast("Delivery removed");renderStock();}
+    catch(e){toast(e.message,4000);}
+  });
+}
+$("stockView").addEventListener("click",e=>{
+  const m=e.target.closest("[data-smode]");if(m){stockMode=m.dataset.smode;F.set("stockMode",stockMode);renderStock();if(stockMode==="deliv")loadDeliv();return;}
+  const st=e.target.closest("[data-dstep]");
+  if(st){const k=st.dataset.dstep,n=Math.max(0,(parseFloat(delivDraft[k])||0)+Number(st.dataset.d));delivDraft[k]=n?String(n):"";
+    const inp=$("stockView").querySelector(`[data-dk="${CSS.escape(k)}"]`);if(inp)inp.value=delivDraft[k];buzz();}
+});
+$("stockView").addEventListener("input",e=>{
+  const i=e.target.closest("[data-dk]");if(!i)return;
+  let v=i.value.replace(",",".").replace(/[^\d.]/g,"");const p=v.split(".");if(p.length>2)v=p[0]+"."+p.slice(1).join("");i.value=v;delivDraft[i.dataset.dk]=v;
+});
+async function saveDeliv(){
+  const values={};Object.keys(delivDraft).forEach(k=>{const n=parseFloat(delivDraft[k]);if(n>0)values[k]=String(n);});
+  if(!Object.keys(values).length){toast("Nothing entered yet");return;}
+  if(!navigator.onLine){ask({title:"No internet",text:"Saving a delivery needs internet. Your numbers stay on screen; try again when online.",yes:"OK",no:null});return;}
+  if(!await ask({title:"Save this delivery?",text:Object.keys(values).map(k=>k.split("|").slice(1).join("|")+" ("+k.split("|")[0]+"): "+values[k]).join("\n"),yes:"Save",no:"Check again"}))return;
+  const b=$("dvSave");b.disabled=true;b.textContent="Saving…";
+  const now=new Date(),td=ymd(now),x={id:"DV"+device+now.getTime(),time:localStamp(now).slice(11),by:me.admin?"Owner":me.name,byId:me.staffId||"admin",values};
+  try{await withTimeoutP(D("deliv/"+td).set({date:td,list:FV().arrayUnion(x)},{merge:true}),20000);
+    (delivToday=delivToday||[]).push(x);delivDraft={};toast("Delivery saved");renderStock();}
+  catch(e){ask({title:"Not saved",text:e.message||"Could not reach Firebase",yes:"OK",no:null});b.disabled=false;b.textContent="Save delivery";}
+}
+
+/* =========================================================
+   STOCK RECONCILIATION  (opening count + delivered − sold − staff meals = expected; counted − expected = difference)
+   Everything is counted in pieces (Pao Bhaji in boxes). Sales and meals use 8 pieces a plate, 4 a half.
+   ========================================================= */
+const REC_NEW_ITEMS=["Soya","Kurkure Veg","Kurkure Paneer","Kurkure Chicken"];
+const REC=(()=>{
+  const r=[],m=(key,name,grp,src,unit)=>r.push({key,name,grp,src,unit:unit||"pcs"});
+  [["Veg",24],["Paneer",24],["Chicken",24]].forEach(([f,n])=>m("momo|"+f,f+" momos","Momos",[["Fresh Box",f,1],["Momos Packet",f,n]]));
+  ["Soya","K. Mushroom & Cheese","K. Chicken & Cheese","Corn & Cheese"].forEach(f=>m("momo|"+f,f+" momos","Momos",[["Momos Packet",f,8]]));
+  ["Veg","Paneer","Chicken"].forEach(f=>m("kurkure|"+f,"Kurkure "+f,"Kurkure momos",[["Momos Packet","Kurkure "+f,8]]));
+  ["Veg","Jalapeño Paneer","Chicken","Corn & Cheese"].forEach(f=>m("cigar|"+f,f+" cigar rolls","Cigar rolls",[["Cigar Rolls",f,1]]));
+  m("paoBhaji","Pao Bhaji","Pao Bhaji",[["Rest – Frozen","Pao Bhaji",1]],"boxes");
+  DIMSUM.forEach(([k,n])=>m("dimsum|"+n,n+" dimsum","Dimsum",[["Dimsum",n,1]]));
+  return r;
+})();
+const CIGAR_OF={"Veg Cigar Roll":"Veg","Chicken & Cheese Cigar Roll":"Chicken","Corn & Cheese Cigar Roll":"Corn & Cheese","Paneer Jalapeño Cheese Cigar Roll":"Jalapeño Paneer"};
+const normK=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9|]/g,"");
+// what one bill or meal line uses, in pieces
+function lineUse(l,out){
+  if(l.free||l.size==="FREE")return;
+  const c=catOf(l),q=Number(l.qty)||0,pcs=l.size==="Half"?4:8,add=(k,n)=>{out[k]=(out[k]||0)+n;};
+  if(c==="momos")add((l.item==="Kurkure Momos"?"kurkure|":"momo|")+l.opt,pcs*q);
+  else if(c==="dimsum")add("dimsum|"+l.opt,pcs*q);
+  else if(c==="rolls"){if(l.item==="Pao Bhaji")add("paoBhaji",q);else if(CIGAR_OF[l.item])add("cigar|"+CIGAR_OF[l.item],3*q);}
+  else if(c==="combos"){const u=COMBO_USE[l.item]||{};Object.keys(u).forEach(k=>add(k,u[k]*q));}
+}
+// a count or delivery (Section|Item → number) in pieces per reconciliation item
+function toPieces(values){
+  const nv={};Object.keys(values||{}).forEach(k=>{nv[normK(k)]=values[k];});
+  const out={};REC.forEach(it=>{let n=0,seen=false;it.src.forEach(([s,i,mul])=>{const v=nv[normK(s+"|"+i)];if(v!==undefined&&v!==""){seen=true;n+=(parseFloat(v)||0)*mul;}});if(seen)out[it.key]=n;});
+  return out;
+}
+const addDays=(d,n)=>shiftDate(d,n);
+async function reconLoad(from,to){
+  const start=addDays(from,-7),dates=[];for(let d=start;d<=to;d=addDays(d,1))dates.push(d);
+  const [cs,ds]=await Promise.all([Promise.all(dates.map(d=>getDoc("stock/outlet_"+d).catch(()=>null))),Promise.all(dates.map(d=>getDoc("deliv/"+d).catch(()=>null)))]);
+  // latest outlet count of each day
+  let counts=[];dates.forEach((d,i)=>{const l=(cs[i]&&cs[i].counts)||[];if(l.length){const c=l.slice().sort((a,b)=>a.time<b.time?-1:1).pop();counts.push({date:d,stamp:d+" "+c.time,by:c.by,p:toPieces(c.values)});}});
+  const openIx=counts.reduce((a,c,i)=>c.date<=from?i:a,-1);counts=counts.slice(Math.max(0,openIx)).filter(c=>c.date<=to);
+  const deliv=[];dates.forEach((d,i)=>((ds[i]&&ds[i].list)||[]).forEach(x=>deliv.push({stamp:d+" "+x.time,p:toPieces(x.values)})));
+  if(counts.length<2)return {from,to,counts,pairs:[]};
+  // sales and staff meals are matched to the counts by the time they were made (bills of a business day can fall on two dates)
+  const first=addDays(counts[0].date,-1),last=counts[counts.length-1].date,bdays=[];for(let d=first;d<=last;d=addDays(d,1))bdays.push(d);
+  const months=Array.from(new Set(bdays.map(monthOf)));
+  const [dayDocs,mealDocs]=await Promise.all([Promise.all(bdays.map(d=>getDoc("days/"+d).catch(()=>null))),Promise.all(months.map(m=>getDoc("meals/"+m).catch(()=>null)))]);
+  const sales=[],eats=[],seen=new Set();
+  dayDocs.forEach(dd=>((dd&&dd.bills)||[]).forEach(b=>{if(seen.has(b.id)||b.status==="Voided")return;seen.add(b.id);const o={};(b.lines||[]).forEach(l=>lineUse(l,o));sales.push({stamp:String(b.local||""),p:o});}));
+  const seenM=new Set();mealDocs.forEach(md=>((md&&md.list)||[]).forEach(x=>{if(seenM.has(x.id))return;seenM.add(x.id);const o={};(x.lines||[]).forEach(l=>lineUse(l,o));eats.push({stamp:String(x.local||""),p:o});}));
+  const sum=(objs)=>{const o={};objs.forEach(x=>Object.keys(x).forEach(k=>{o[k]=(o[k]||0)+x[k];}));return o;};
+  const within=(list,A,B)=>sum(list.filter(x=>x.stamp>A.stamp&&x.stamp<=B.stamp).map(x=>x.p));
+  const pairs=[];
+  for(let i=0;i<counts.length-1;i++){const A=counts[i],B=counts[i+1];
+    pairs.push({A,B,deliv:within(deliv,A,B),sold:within(sales,A,B),meals:within(eats,A,B)});}
+  return {from,to,counts,pairs};
+}
+// per item: chain only the counts where that item was counted
+function reconRows(R){
+  const rows=REC.map(it=>{
+    const ix=R.counts.map((c,i)=>c.p[it.key]!==undefined?i:-1).filter(i=>i>=0);
+    if(ix.length<2)return Object.assign({},it,{none:true});
+    let dv=0,so=0,me2=0;for(let i=ix[0];i<ix[ix.length-1];i++){const p=R.pairs[i];dv+=p.deliv[it.key]||0;so+=p.sold[it.key]||0;me2+=p.meals[it.key]||0;}
+    const open=R.counts[ix[0]].p[it.key],close=R.counts[ix[ix.length-1]].p[it.key],exp=open+dv-so-me2;
+    return Object.assign({},it,{open,dv,so,me:me2,exp,close,diff:close-exp});
+  });
+  const anyM=R.pairs.reduce((a,p)=>a+(p.sold.anyMomo||0)+(p.meals.anyMomo||0),0),anyC=R.pairs.reduce((a,p)=>a+(p.sold.anyCigar||0)+(p.meals.anyCigar||0),0);
+  const tot=(keys,extra,name)=>{const rs2=rows.filter(r=>keys.indexOf(r.key)>=0&&!r.none);if(!rs2.length)return null;
+    const t={key:"tot|"+name,name,grp:"Totals",unit:"pcs",open:0,dv:0,so:extra,me:0,close:0};rs2.forEach(r=>{["open","dv","so","me","close"].forEach(k=>{t[k]+=r[k];});});
+    t.exp=t.open+t.dv-t.so-t.me;t.diff=t.close-t.exp;t.combo=extra;return t;};
+  const totals=[tot(["momo|Veg","momo|Paneer","momo|Chicken"],anyM,"Veg + Paneer + Chicken momos (incl. combos)"),
+    tot(REC.filter(r=>r.grp==="Cigar rolls").map(r=>r.key),anyC,"All cigar rolls (incl. combos)")].filter(Boolean);
+  return {rows,totals,anyM,anyC};
+}
+const recFlag=r=>{const thr=+cfg.recThreshold||5,base=r.dv||r.open||0;return r.diff!==0&&(base?Math.abs(r.diff)>base*thr/100:true);};
+const fmtN=n=>(Math.round(n*10)/10).toLocaleString("en-IN");
+let recMode="week",recMonth="";
+function recRange(){
+  const today=ymd(new Date());
+  if(recMode==="week")return [addDays(today,-7),today];
+  if(!recMonth)recMonth=curMonth();
+  const days=monthDays(recMonth);return [days[0],days[days.length-1]<today?days[days.length-1]:today];
+}
+function renderReconTab(){
+  const [from,to]=recRange();
+  return cached(`rec:${from}:${to}`,()=>reconLoad(from,to),R=>drawRecon(R),renderReconTab);
+}
+function drawRecon(R){
+  const head=`<div class="chips" style="margin:0 0 6px"><button class="chip${recMode==="week"?" on":""}" data-rm="week">Last 7 days</button><button class="chip${recMode==="month"?" on":""}" data-rm="month">Month</button></div>`+
+    (recMode==="month"?monthNav("r",recMonth):"");
+  const bind=()=>{$("ownBody").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{recMode=b.dataset.rm;renderReconTab();});
+    if(recMode==="month")bindMonthNav("r",()=>recMonth,v=>{recMonth=v;},renderReconTab);};
+  if(R.counts.length<2){$("ownBody").innerHTML=head+`<div class="status">Needs at least two outlet stock counts in this period (the first one is the opening stock). Deliveries are recorded in the Kitchen view → 📦 Stock → 🚚 Delivered to outlet.</div>`;bind();return;}
+  const X=reconRows(R),u=r=>r.unit==="boxes"?" boxes":"";
+  const sg=n=>(n>0?"+":"")+fmtN(n);
+  const row=r=>r.none?"":`<div class="rec-row${recFlag(r)?" rec-bad":""}"><div class="rec-top"><span>${esc(r.name)}</span><b>${sg(r.diff)}${u(r)}</b></div>
+    <div class="rec-calc">Opening ${fmtN(r.open)} + delivered ${fmtN(r.dv)} − sold ${fmtN(r.so)} − meals ${fmtN(r.me)} = expected <b>${fmtN(r.exp)}</b> · counted <b>${fmtN(r.close)}</b></div></div>`;
+  const grps=[];REC.forEach(r=>{if(grps.indexOf(r.grp)<0)grps.push(r.grp);});
+  const notCounted=X.rows.filter(r=>r.none).map(r=>r.name);
+  $("ownBody").innerHTML=head+`<p class="note" style="color:var(--muted);margin:0 4px 8px">From the count of ${esc(fmtDate(R.counts[0].date))} to ${esc(fmtDate(R.counts[R.counts.length-1].date))} (${R.counts.length} counts). In pieces (Pao Bhaji in boxes). <b>Difference</b> = counted − expected: minus means missing or wasted. Red = more than ${+cfg.recThreshold||5}% of what was delivered.</p>
+    <div class="rec-list">${grps.map(g=>{const rs2=X.rows.filter(r=>r.grp===g&&!r.none);return rs2.length?`<div class="rec-grp">${esc(g)}</div>`+rs2.map(row).join(""):"";}).join("")}
+    ${X.totals.length?`<div class="rec-grp">Totals</div>`+X.totals.map(row).join(""):""}</div>
+    ${X.anyM||X.anyC?`<p class="note" style="color:var(--muted)">Combos used ${fmtN(X.anyM)} momo${X.anyM===1?"":"s"} (any filling) and ${fmtN(X.anyC)} cigar roll${X.anyC===1?"":"s"} (any type). These are only in the totals.</p>`:""}
+    ${notCounted.length?`<p class="note" style="color:var(--muted)">Not counted in at least two outlet counts, so not shown: ${esc(notCounted.join(", "))}.</p>`:""}
+    <div class="sec">Day by day (a guide)</div>
+    ${R.pairs.slice().reverse().map(p=>{const items=REC.map(it=>{if(p.A.p[it.key]===undefined||p.B.p[it.key]===undefined)return null;const e=p.A.p[it.key]+(p.deliv[it.key]||0)-(p.sold[it.key]||0)-(p.meals[it.key]||0),d=p.B.p[it.key]-e;return d?{n:it.name,d,u:it.unit}:null;}).filter(Boolean);
+      return `<details class="cyc"><summary><span>${esc(fmtDate(p.A.date))} → ${esc(fmtDate(p.B.date))}</span><b>${items.length?items.length+" item"+(items.length>1?"s":"")+" off":"✓ all match"}</b></summary>
+        ${items.length?listBox(items.map(x=>liRow(esc(x.n),(x.d>0?"+":"")+fmtN(x.d)+(x.u==="boxes"?" boxes":"")))):""}</details>`;}).join("")}`;
+  bind();
+}
+// make sure both stock lists have the items reconciliation needs (owner's phone, once)
+async function ensureRecItems(){
+  if(!me.admin||F.get("recItemsDone","")===APP_REC)return;
+  const fix=list=>{let changed=false;const l=JSON.parse(JSON.stringify(list||[]));let sec=l.find(s=>normK(s.name)===normK("Momos Packet"));
+    if(!sec){sec={name:"Momos Packet",type:"count",items:[]};l.splice(1,0,sec);changed=true;}
+    REC_NEW_ITEMS.forEach(n=>{if(!sec.items.some(i=>normK(i)===normK(n))){sec.items.push(n);changed=true;}});return changed?l:null;};
+  const o=fix(stockList("outlet")),k=fix(stockList("kitchen"));
+  if(o||k){const r=await saveShared(c=>({stockLists:Object.assign({},c.stockLists,o?{outlet:o}:{},k?{kitchen:k}:{})}));if(r!=="shared")return;}
+  F.set("recItemsDone",APP_REC);
+}
+const APP_REC="1";
+
 /* ---------- Owner edits on the employee page (they replace recorded figures; salary follows) ---------- */
 function dayEditForm(staffId,d,date){
   const st=staffById(staffId),loc=st.loc||"outlet",ex=d.data.edits[date]||{};
