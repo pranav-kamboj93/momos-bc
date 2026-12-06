@@ -582,7 +582,7 @@ let cfg,local;
 let cfgMeta=S.get("cfgMeta",{v:0,dirty:false});
 // Shared settings are stored in full, and taken again from the Sheet after every app update,
 // so a setting that an older app version didn't know about (like the shop location) is never lost.
-const APP_BUILD="5.4";
+const APP_BUILD="5.5";
 (function recoverFromRaw(){
   const raw=S.get("cfgRaw",null);if(!raw)return;
   let changed=false;
@@ -1117,7 +1117,7 @@ async function remoteVisits(m){
 /* shared settings travel through the Sheet; newest version wins */
 function adoptConfig(c){
   S.set("cfgRaw",c);
-  if(c.platform==="firebase"){location.replace("app.html");return;}   // the owner switched everyone to the Firebase app
+  if(c.platform==="firebase"&&!bouncedRecently()){location.replace("app.html");return;}   // the owner switched everyone to the Firebase app
   cfg=pickShared(c);if(!Array.isArray(cfg.staff))cfg.staff=[];if(!cfg.prices)cfg.prices={};
   cfgMeta={v:Number(c.v)||0,dirty:false,app:APP_BUILD};S.set("cfg",cfg);S.set("cfgMeta",cfgMeta);
   applyPrices();applyMenu();checkStaff();
@@ -2331,7 +2331,10 @@ document.addEventListener("visibilitychange",()=>{
 setInterval(()=>{checkNudge();checkStaff();if(curSection==="attendance"&&!punching)renderAtt();},60000);
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 
-if(!/[?&]stay=1/.test(location.search)&&(((S.get("cfgRaw",{})||{}).platform==="firebase")||localStorage.getItem("fb.try")==="true"))location.replace("app.html");
+// came back from the Firebase app in the last 2 minutes (it says the Sheet app is in use): don't bounce again
+function bouncedRecently(){try{return Date.now()-Number(sessionStorage.getItem("mbc.bounced")||0)<120000;}catch(e){return false;}}
+// a new phone with no Sheet link can't use the Sheet app: send it to the Firebase app to sign in (it comes back here if the Sheet app is still in use)
+if(!/[?&]stay=1/.test(location.search)&&!bouncedRecently()&&(((S.get("cfgRaw",{})||{}).platform==="firebase")||localStorage.getItem("fb.try")==="true"||(!local.sheetUrl&&!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey))))location.replace("app.html");
 if(!menu)$("chooser").classList.remove("hidden");
 applyMenu();keepAwake();checkStaff();syncPending();syncPunches();syncMeals();
 if(curSection==="attendance")openAttendance();

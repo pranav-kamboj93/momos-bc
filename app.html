@@ -42,7 +42,7 @@ html{overscroll-behavior-y:none}
 .secnav button{flex:1 0 auto;padding:0 14px;font-size:15px}
 .rec-list{background:var(--card,#fff);border-radius:14px;padding:4px 12px 10px;border:1px solid rgba(0,0,0,.08)}.rec-grp{font-weight:900;margin:12px 0 4px}.rec-row{padding:8px 6px;border-top:1px solid rgba(0,0,0,.08);border-radius:8px}.rec-top{display:flex;justify-content:space-between;gap:10px;font-weight:700}.rec-top b{font-size:1.1em;white-space:nowrap}.rec-calc{font-size:.82em;opacity:.75;margin-top:2px;line-height:1.35}.rec-row.rec-bad{background:#FDE2E1;color:#8A1C14}
 html[data-theme="night"] .rec-row.rec-bad{background:#4a1714;color:#FFD5D0}html[data-theme="night"] .rec-list{background:transparent;border-color:rgba(255,255,255,.15)}
-.tdesc{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.25}
+.att-ed .top{align-items:center}.att-more{background:none;border:1px solid rgba(0,0,0,.15);border-radius:999px;padding:4px 10px;font:inherit;font-size:.82em;color:inherit;cursor:pointer}.att-times{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.att-times label{display:flex;align-items:center;gap:6px;font-size:.85em;font-weight:700;flex:1}.att-times input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,.2);background:transparent;color:inherit}.sync-note{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82em;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.05)}.sync-note .chip{margin:0;white-space:nowrap}.tdesc{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.25}
 body.meal-mode .tprice{display:none}
 body.meal-mode header.top{box-shadow:inset 0 -6px 0 #1FA855}
 .cal{display:grid!important;grid-template-columns:auto 1fr;gap:4px 12px}
@@ -802,9 +802,9 @@ function listenShared(){
     applyPrices();applyMenu();checkStaff();refreshOpenViews();
   },()=>{});
   if(metaUnsub)metaUnsub();
-  metaUnsub=D("meta/platform").onSnapshot(s=>{
+  metaUnsub=D("meta/platform").onSnapshot({includeMetadataChanges:true},s=>{
     platform=Object.assign({mode:"sheet",liveCopy:false},s.exists?s.data():{});F.set("platform",platform);
-    checkPlatform();
+    checkPlatform(!s.metadata||!s.metadata.fromCache);   // only leave on what Firebase itself says, never on an old saved copy
   },()=>{});
 }
 async function saveShared(changes){
@@ -988,7 +988,6 @@ function checkNudge(){
   if(curSection!=="billing"){$("nudge").classList.add("hidden");return;}
   const h=new Date().getHours();let msg="";
   if(menu==="evening"&&h>=0&&h<6)msg="It is after 12 AM. Night menu prices apply now.";
-  if(menu==="night"&&h>=18)msg="It is evening. Evening menu prices apply now.";
   $("nudge").classList.toggle("hidden",!msg);$("nudgeText").textContent=msg;
   $("nudgeBtn").textContent=menu==="evening"?"Switch to Night":"Switch to Evening";
 }
@@ -1102,9 +1101,11 @@ function identityReady(){
   else openSection(curSection);
 }
 // stay on the Sheet app until the owner switches everyone (except for the owner's own trial)
-function checkPlatform(){
-  if(CONNECT)return;
-  if(platform.mode!=="firebase"&&!F.get("try",false))location.replace("index.html?stay=1");
+function checkPlatform(fresh){
+  if(CONNECT||!fresh)return;
+  if(platform.mode!=="firebase"&&!F.get("try",false)){
+    try{sessionStorage.setItem("mbc.bounced",String(Date.now()));}catch(e){}   // stops the Sheet app sending this phone straight back
+    location.replace("index.html?stay=1");}
 }
 /* =========================================================
    MENU GRID
@@ -1443,6 +1444,7 @@ function renderSummary(){
   const today=businessDate(new Date()),pend=pendingCount();
   let head=ownerView()?`<div class="datebar"><button id="dPrev" aria-label="Previous day">‹</button><b>${sumDate===today?"Today":fmtDate(sumDate)}</b><button id="dNext" aria-label="Next day" ${sumDate>=today?"disabled style='opacity:.3'":""}>›</button></div>`
     :`<div class="datebar"><b>Today · ${fmtDate(today)}</b></div>`;
+  if(me.admin)head+=`<div class="sync-note hidden"></div>`;
   if(!storageOK)head+=`<div class="status bad">This device is not saving data. Open the app from the home screen icon, not from a file.</div>`;
   if(pend)head+=`<div class="status bad">${bl(pend)} from this device not uploaded yet${lastSyncError?" ("+esc(lastSyncError)+")":""}.<button class="act primary" id="syncNow">Send now</button></div>`;
   let body="";
@@ -1457,6 +1459,7 @@ function renderSummary(){
       <button class="act" id="restoreBtn">Restore from a backup file</button>
       ${me.admin||isManager()?`<button class="act" id="settingsBtn">${me.admin?"🔒 Owner":"📋 Manager"}</button>`:""}
     </div>`;
+  syncNote();
   if($("dPrev"))$("dPrev").onclick=()=>{sumDate=shiftDate(sumDate,-1);sumList=[];loadSummary();};
   if($("dNext"))$("dNext").onclick=()=>{if(sumDate<today){sumDate=shiftDate(sumDate,1);sumList=[];loadSummary();}};
   if($("syncNow"))$("syncNow").onclick=async()=>{toast("Sending…");await syncPending();toast(lastSyncError?"Not sent: "+lastSyncError:"Sent");loadSummary();};
@@ -2425,8 +2428,11 @@ function drawAttTab(d){
   const rows=d.list.map((st,i)=>Object.assign(evalDay(d.date,d.loc,((d.datas[i].days[d.date]||{}).p)||[],d.datas[i].edits[d.date]),{st,punches:((d.datas[i].days[d.date]||{}).p)||[]}));
   $("ownBody").innerHTML=`<div class="chips" style="margin:0 0 6px"><button class="chip${d.loc==="outlet"?" on":""}" data-al="outlet">🏪 Outlet</button><button class="chip${d.loc==="kitchen"?" on":""}" data-al="kitchen">🍳 Kitchen</button></div>
     <div class="datebar"><button id="aPrev" aria-label="Previous day">‹</button><b>${isToday?"Today":esc(fmtDate(d.date))}</b><button id="aNext" aria-label="Next day" ${d.date>=today?"disabled style='opacity:.3'":""}>›</button></div>
-    <p class="note" style="color:var(--muted);margin:0 4px 10px">Shift from ${esc(locCfg(d.loc).start)}${d.loc==="kitchen"?" · times recorded, no late cuts":""}.${RO()?"":" Tap a person to correct the day."}</p>
-    ${rows.filter(r=>r.st.active!==false||r.present).map((r,i)=>`<button class="wcard" data-ar="${i}"><div class="top"><span>${esc(r.st.name)}</span><span>${r.inT?fmtClock(r.inT):"–"} → ${r.outT?fmtClock(r.outT):"–"}</span></div>
+    <p class="note" style="color:var(--muted);margin:0 4px 10px">Shift from ${esc(locCfg(d.loc).start)}${d.loc==="kitchen"?" · times recorded, no late cuts":""}.${RO()?"":me.admin?" Change a time and it saves. ⋯ More to mark absent or clear a time.":" Tap a person to correct the day."}</p>
+    ${rows.filter(r=>r.st.active!==false||r.present).map((r,i)=>me.admin?`<div class="wcard att-ed"><div class="top"><span>${esc(r.st.name)}</span><button class="att-more" data-ar="${i}" aria-label="More options for ${esc(r.st.name)}">⋯ More</button></div>
+      <div class="att-times"><label>In<input type="time" data-ti="${i}" data-k="in" value="${r.inT?r.inT.slice(11,16):""}"></label><span>→</span><label>Out<input type="time" data-ti="${i}" data-k="out" value="${r.outT?r.outT.slice(11,16):""}"></label></div>
+      <div class="meta">${r.late?`Late ${fmtDur(r.late)} · `:""}${r.early?`Left early ${fmtDur(r.early)} · `:""}${flagChips(r,isToday)}</div></div>`
+      :`<button class="wcard" data-ar="${i}"><div class="top"><span>${esc(r.st.name)}</span><span>${r.inT?fmtClock(r.inT):"–"} → ${r.outT?fmtClock(r.outT):"–"}</span></div>
       <div class="meta">${r.late?`Late ${fmtDur(r.late)} · `:""}${r.early?`Left early ${fmtDur(r.early)} · `:""}${flagChips(r,isToday)}</div></button>`).join("")||'<div class="list"><div class="empty">No staff here yet</div></div>'}
     <div class="sec">Every entry this day</div>
     ${rows.some(r=>r.punches.length)?`<div class="scroll-x"><table class="tbl"><tr><th>Time</th><th>Person</th><th></th><th>Marked by</th><th class="num">Distance</th></tr>${rows.flatMap(r=>r.punches.map(p=>({p,n:r.st.name}))).sort((a,b)=>a.p.time<b.p.time?-1:1).map(({p,n})=>`<tr><td>${fmtClock(p.time)}</td><td>${esc(n)}</td><td>${p.type==="IN"?"In":"Out"}</td><td>${esc(p.byName||"")}${p.other?' <span class="flag">⚠</span>':""}</td><td class="num">${p.dist==null?"":esc(p.dist)+" m"}</td></tr>`).join("")}</table></div>`:'<div class="list"><div class="empty">No entries</div></div>'}`;
@@ -2435,6 +2441,14 @@ function drawAttTab(d){
   $("aNext").onclick=()=>{if(d.date<today){attDate[d.loc]=shiftDate(d.date,1);renderAttTab();}};
   const shown=rows.filter(r=>r.st.active!==false||r.present);
   $("ownBody").querySelectorAll("[data-ar]").forEach(b=>b.onclick=()=>RO()?(empMonth=monthOf(d.date),openEmployee(shown[+b.dataset.ar].st.id)):editAttendance(d,shown[+b.dataset.ar]));
+  // time boxes: a changed time is saved as the owner's correction; the other time keeps what it was
+  $("ownBody").querySelectorAll("[data-ti]").forEach(inp=>inp.onchange=()=>{
+    const r=shown[+inp.dataset.ti],i=d.list.indexOf(r.st),prev=d.datas[i].edits[d.date]||{},v=inp.value;
+    const keep=k=>prev[k]!==undefined?prev[k]:"";
+    const ch=inp.dataset.k==="in"?{inT:v||"",outT:keep("outT")}:{inT:keep("inT"),outT:v||""};
+    if(ch.inT===keep("inT")&&ch.outT===keep("outT")&&prev.at)return;
+    saveAttEdit(d,r.st,ch);toast(r.st.name+": "+(inp.dataset.k==="in"?"check-in ":"check-out ")+(v?fmtClock(d.date+" "+v+":00"):"back to as punched"));
+  });
 }
 function editAttendance(d,r){
   const hhmm=t=>t?t.slice(11,16):"",date=d.date,st=r.st;
@@ -2446,24 +2460,29 @@ function editAttendance(d,r){
     <div class="field"><label for="eSt">Day counts as</label><select id="eSt"><option value="">From check-in (automatic)</option><option value="Present">Present</option><option value="Absent">Absent</option></select></div>
     ${modeSel("eIn","Check-in",hhmm(r.inT))}${modeSel("eOut","Check-out",hhmm(r.outT))}
     <div class="note">${d.loc==="outlet"?"Times before 12 noon count as the next morning. ":""}"None" clears a time, for example a test entry.</div>
-    <div class="field"><label for="eWhy">Reason</label><input id="eWhy" maxlength="80" placeholder="e.g. forgot to check out"></div>
+    <div class="field"><label for="eWhy">Note (optional)</label><input id="eWhy" maxlength="80" placeholder="e.g. forgot to check out"></div>
     <div class="hint warn" id="eHint"></div><button class="big-btn" id="eSave">Save correction</button></div>`;
   const sync=id=>{$(id+"T").classList.toggle("hidden",$(id+"M").value!=="set");};
   ["eIn","eOut"].forEach(id=>{$(id+"M").onchange=()=>sync(id);sync(id);});
   openLayer("formLayer");
   $("eSave").onclick=()=>{
-    const why=$("eWhy").value.trim();if(!why){$("eHint").textContent="Add a short reason";return;}
+    const why=$("eWhy").value.trim()||"Edited on attendance page";
     const val=id=>{const m=$(id+"M").value;if(m==="none")return "NONE";if(m==="set")return $(id+"T").value||null;return "";};
     const inT=val("eIn"),outT=val("eOut");if(inT===null||outT===null){$("eHint").textContent="Enter the time, or choose another option";return;}
-    const i=d.list.indexOf(st),prev=d.datas[i].edits[date];
-    const e={status:$("eSt").value,inT,outT,inc:prev&&prev.inc!==undefined?prev.inc:null,reason:why,at:localStamp(new Date()),by:"admin"};   // keeps an incentive set on the employee page
-    d.datas[i].edits[date]=e;closeLayer();if(ownTab==="attendance")drawAttTab(d);
-    dropCache("pay:");dropCache("tg:");
-    bgSave(async()=>{
-      await withTimeoutP(D(`attEdits/${st.id}_${monthOf(date)}`).set({staffId:st.id,days:{[date]:e}},{merge:true}),15000);
-      if(d.loc==="outlet")mirror("edit",[["E"+st.id+date+e.at,date,st.name,e.status,e.inT,e.outT,e.reason,e.at]]);
-    },()=>{if(prev)d.datas[i].edits[date]=prev;else delete d.datas[i].edits[date];if(ownTab==="attendance")drawAttTab(d);});
+    closeLayer();saveAttEdit(d,st,{status:$("eSt").value,inT,outT,reason:why});
   };
+}
+// one owner correction for a person's day (used by the day dialog and by the time boxes on the Attendance page)
+function saveAttEdit(d,st,ch){
+  const date=d.date,i=d.list.indexOf(st),prev=d.datas[i].edits[date];
+  const e={status:ch.status!==undefined?ch.status:(prev&&prev.status)||"",inT:ch.inT,outT:ch.outT,inc:prev&&prev.inc!==undefined?prev.inc:null,
+    reason:ch.reason||"Edited on attendance page",at:localStamp(new Date()),by:"admin"};   // keeps an incentive set on the employee page
+  d.datas[i].edits[date]=e;if(ownTab==="attendance")drawAttTab(d);
+  dropCache("pay:");dropCache("tg:");
+  bgSave(async()=>{
+    await withTimeoutP(D(`attEdits/${st.id}_${monthOf(date)}`).set({staffId:st.id,days:{[date]:e}},{merge:true}),15000);
+    if(d.loc==="outlet")mirror("edit",[["E"+st.id+date+e.at,date,st.name,e.status,e.inT,e.outT,e.reason,e.at]]);
+  },()=>{if(prev)d.datas[i].edits[date]=prev;else delete d.datas[i].edits[date];if(ownTab==="attendance")drawAttTab(d);});
 }
 
 /* ---------- 💵 Advances ---------- */
@@ -2873,6 +2892,7 @@ function renderSwitchPanel(box){
       <dt>Live copy to Sheet</dt><dd>${platform.liveCopy?"On":"Off"}</dd>
       <dt>History copied</dt><dd>${esc(platform.copiedAt||"Not yet")}</dd>
       <dt>Kept in step with Sheet</dt><dd>${F.get("sheetPin","")?"Yes, every 5 min"+(F.get("lastTail","")?" · last "+esc(fmtClock(F.get("lastTail",""))):""):"No – run a copy to start"}</dd></dl>
+    <div class="sync-note hidden"></div>
     ${!local.sheetUrl?`<div class="status bad">Fill in the old Google Sheet link and secret above, then Save, to use these steps.</div>`:""}
     <div class="field"><label for="swPin">Sheet owner PIN (needed for these steps)</label><input id="swPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
     <div class="hint info" id="swMsg"></div>
@@ -2886,6 +2906,7 @@ function renderSwitchPanel(box){
       <button class="cancel-btn" id="swBack">Switch everyone back to the Sheet app</button>`}
     ${tryMode&&mode!=="firebase"?`<button class="act" id="swLeave" style="width:100%;margin-top:8px">Leave the trial on this phone (back to the Sheet app)</button>`:""}
   </div>`;
+  syncNote();
   const msg=(t,c)=>{const m=$("swMsg");if(m){m.className="hint "+(c||"info");m.textContent=t;}};
   const pin=()=>{const p=$("swPin").value;if(!p){msg("Enter the Sheet owner PIN first","warn");return null;}return p;};
   const run=async(fn)=>{if(swBusy)return;const p=pin();if(!p)return;swBusy=true;try{await fn(p,msg);}catch(e){msg(e.message||String(e),"warn");}finally{swBusy=false;}};
@@ -3047,6 +3068,107 @@ async function copyHistory(pin,msg,recentDays,tail){
   msg(`✓ Copied: ${B.length} bills, ${A.length} attendance entries, ${V.length} advances, ${M.length} meals, ${Object.keys(counts).length} stock days.`,"ok");
 }
 
+/* ---------- fast sync from the Sheet (every 5 min on the admin phone) ----------
+   One request reads only the newest rows of each tab; only what's new or changed is written to Firebase. */
+const TAIL_BACK={BILLS:200,ATT:150,MEALS:80,EDITS:80,STOCK:150};   // rows read again each time, to catch voids and late uploads
+async function fetchTail(pin,from){
+  const r=await sheetPost({action:"owner",op:"tail",pin,from},60000);
+  if(r.ok&&r.tabs)return r.tabs;
+  if(!(r.error&&/Unknown owner action/i.test(r.error)))throw new Error(r.error||"Sheet error");
+  const out={};                                                    // older Sheet script: one tab at a time
+  for(const tab of Object.keys(from)){let off=from[tab],rows=[],head=null,total=0;
+    do{const d=await sheetPost({action:"owner",op:"dump",pin,tab,offset:off,limit:1500},90000);if(!d.ok)throw new Error(d.error||"Sheet error");
+      head=d.headers;rows=rows.concat(d.rows);off=d.next;total=d.total;}while(off!==null&&off!==undefined);
+    out[tab]={headers:head,rows,total};}
+  return out;
+}
+const tailObjs=t=>{const h=(t&&t.headers)||[];return ((t&&t.rows)||[]).map(r=>{const o={};h.forEach((k,i)=>{o[k]=r[i];});return o;});};
+async function fastTail(pin){
+  const slow=Date.now()-Number(F.get("tailSlowAt",0))>30*60000;   // advances and actual sales: every 30 minutes
+  const from={};Object.keys(TAIL_BACK).forEach(t=>{from[t]=tailOff[t]===undefined?0:Math.max(0,tailOff[t]-TAIL_BACK[t]);});
+  if(slow){from.ADV=0;from.SALES=0;}
+  const tabs=await fetchTail(pin,from),list=cfg.staffList||[],unknown=new Set(),res={bills:0,att:0,meals:0,writes:0};
+  const idOf=name=>{const n=String(name||"");const s=list.find(x=>x.name===n)||list.find(x=>x.name.toLowerCase()===n.toLowerCase());if(!s&&n)unknown.add(n);return s?s.id:"";};
+  const W=async p=>{res.writes++;return p;};
+  // 1. bills first, then the Sales screen refreshes
+  const byDay={};tailObjs(tabs.BILLS).forEach(r=>{const d=sTxt(r["Business date"]);if(d&&sTxt(r["Bill ID"]))(byDay[d]=byDay[d]||[]).push(r);});
+  const billMonths=new Set();
+  await inChunks(Object.keys(byDay),4,async d=>{
+    const ex=(await getDoc("days/"+d))||{},map={};(ex.bills||[]).forEach(b=>{map[b.id]=b;});
+    const t={},m={},cust={};let dirty=false;
+    byDay[d].forEach(r=>{
+      const id=sTxt(r["Bill ID"]),voided=sTxt(r["Status"])==="Voided",cur=map[id];
+      if(cur){if(voided&&cur.status!=="Voided"){map[id]=Object.assign({},cur,{status:"Voided",voidReason:sTxt(r["Void reason"])});t[id]=0;dirty=true;res.bills++;}return;}   // never un-voids
+      let lines=[];try{lines=JSON.parse(r["Lines (data)"]||"[]");}catch(e){}
+      const mob=sTxt(r["Mobile"]).replace(/\D/g,"");
+      const b={id,seq:+id.split("-").pop()||0,device:sTxt(r["Device"]),local:sTxt(r["Date & time"]),bdate:d,menu:r["Menu"]==="Night"?"night":"evening",staff:sTxt(r["Staff"]),
+        lines,count:Number(r["Item count"])||0,total:Number(r["Total (₹)"])||0,mode:sTxt(r["Payment"]),mobile:mob,visit:Number(r["Visit no."])||0,reward:r["Free Mojito"]==="Yes",
+        status:voided?"Voided":"",voidReason:sTxt(r["Void reason"])};
+      map[id]=Object.assign({},billPublic(b),{staffId:idOf(b.staff)});t[id]=voided?0:b.total;dirty=true;res.bills++;
+      if(validMobile(mob)){m[id]=mob;if(!voided)(cust[mob]=cust[mob]||{})[id]=d;}
+    });
+    if(!dirty)return;
+    billMonths.add(monthOf(d));const until=untilFor(d);
+    await W(D("days/"+d).set({bills:Object.values(map).sort((a,b)=>a.local<b.local?-1:1),until},{merge:true}));
+    await W(D("dayTotals/"+d).set({t,until},{merge:true}));
+    if(Object.keys(m).length)await W(D("contacts/"+d).set({m,until},{merge:true}));
+    await inChunks(Object.keys(cust),10,mob=>W(D("customers/"+mob).set({bills:cust[mob]},{merge:true})));
+  });
+  if(res.bills&&isOpen("sumLayer")&&!isOpen("detLayer"))loadSummary(true);
+  // 2. attendance (accepted check-ins only), written only when something is new
+  const att={};tailObjs(tabs.ATT).filter(r=>String(r["Clock check"]||"").indexOf("Rejected")!==0).forEach(r=>{const id=idOf(r["Worker"]);if(!id)return;const d=sTxt(r["Business date"]),k=id+"_"+monthOf(d);
+    ((att[k]=att[k]||{})[d]=att[k][d]||[]).push({id:sTxt(r["Punch ID"]),type:sTxt(r["Type"]),time:sTxt(r["Time"]),device:sTxt(r["Phone code"]),by:"",byName:sTxt(r["Phone of"]),
+      other:r["For someone else"]==="Yes",lat:r["Latitude"]===""?null:Number(r["Latitude"]),lng:r["Longitude"]===""?null:Number(r["Longitude"]),acc:r["Accuracy (m)"]===""?null:Number(r["Accuracy (m)"]),dist:r["Distance (m)"]===""?null:Number(r["Distance (m)"])});});
+  await inChunks(Object.keys(att),4,async k=>{
+    const ex=(await getDoc("att/"+k))||{days:{}},days={};let added=0;
+    Object.keys(att[k]).forEach(d=>{const have=((ex.days&&ex.days[d]&&ex.days[d].p)||[]),ids=new Set(have.map(p=>p.id)),add=att[k][d].filter(p=>!ids.has(p.id));if(add.length){added+=add.length;days[d]={p:have.concat(add)};}});
+    if(added){res.att+=added;await W(D("att/"+k).set({staffId:k.split("_")[0],days},{merge:true}));}
+  });
+  // 3. owner corrections made on the Sheet (newer than what Firebase has)
+  const ed={};tailObjs(tabs.EDITS).forEach(r=>{const id=idOf(r["Worker"]);if(!id)return;const d=sTxt(r["Business date"]),k=id+"_"+monthOf(d),e={status:sTxt(r["Status"]),inT:sTxt(r["Check-in"]),outT:sTxt(r["Check-out"]),reason:sTxt(r["Reason"]),at:sTxt(r["Edited at"]),by:"admin"};
+    const cur=(ed[k]=ed[k]||{})[d];if(!cur||e.at>=cur.at)ed[k][d]=e;});
+  await inChunks(Object.keys(ed),6,async k=>{
+    const ex=((await getDoc("attEdits/"+k))||{}).days||{},days={};
+    Object.keys(ed[k]).forEach(d=>{const e=ed[k][d],cur=ex[d];if(cur&&!(e.at>cur.at))return;days[d]=Object.assign(e,{inc:cur&&cur.inc!==undefined?cur.inc:null});});
+    if(Object.keys(days).length)await W(D("attEdits/"+k).set({staffId:k.split("_")[0],days},{merge:true}));
+  });
+  // 4. staff meals
+  const meals={};tailObjs(tabs.MEALS).forEach(r=>{let lines=[];try{lines=JSON.parse(r["Lines (data)"]||"[]");}catch(e){}const d=sTxt(r["Business date"]);if(!d)return;
+    (meals[monthOf(d)]=meals[monthOf(d)]||[]).push({id:sTxt(r["Meal ID"]),bdate:d,local:sTxt(r["Date & time"]),employee:sTxt(r["Employee"]),employeeId:idOf(r["Employee"]),device:sTxt(r["Phone code"]),
+      byName:sTxt(r["Phone of"]),other:r["For someone else"]==="Yes",lines,value:Number(r["Value (₹)"])||0});});
+  await inChunks(Object.keys(meals),3,async mo=>{const ex=(await getDoc("meals/"+mo))||{},ids=new Set((ex.list||[]).map(x=>x.id)),add=meals[mo].filter(x=>!ids.has(x.id));
+    if(add.length){res.meals+=add.length;await W(D("meals/"+mo).set({list:(ex.list||[]).concat(add)},{merge:true}));}});
+  // 5. outlet stock counts
+  const counts={};tailObjs(tabs.STOCK).forEach(r=>{const d=sTxt(r["Date"]),id=sTxt(r["Count ID"]);if(!d||!id)return;const dk=(counts[d]=counts[d]||{}),c=dk[id]||(dk[id]={id,time:sTxt(r["Time"]),by:sTxt(r["Counted by"]),byId:"",values:{}});c.values[sTxt(r["Section"])+"|"+sTxt(r["Item"])]=sTxt(r["Value"]);});
+  await inChunks(Object.keys(counts),5,async d=>{const ex=(await getDoc("stock/outlet_"+d))||{},ids=new Set((ex.counts||[]).map(x=>x.id)),add=Object.values(counts[d]).filter(x=>!ids.has(x.id));
+    if(add.length)await W(D("stock/outlet_"+d).set({loc:"outlet",date:d,counts:(ex.counts||[]).concat(add)},{merge:true}));});
+  // 6. every 30 minutes: advances and actual sales, only the ones that differ
+  if(slow&&tabs.ADV){
+    const V=tailObjs(tabs.ADV).filter(r=>sTxt(r["Advance ID"])),since=V.map(r=>sTxt(r["Date"])).sort()[0];
+    if(V.length){const have={};(await withTimeoutP(db.collection("advances").where("date",">=",since).get(),20000)).docs.forEach(x=>{have[x.id]=x.data();});
+      await inChunks(V,10,r=>{const id=sTxt(r["Advance ID"]),a={staffId:idOf(r["Worker"]),staffName:sTxt(r["Worker"]),date:sTxt(r["Date"]),amount:Number(r["Amount (₹)"])||0,by:sTxt(r["Added by"])||"Worker",
+        note:sTxt(r["Note"]),month:sTxt(r["Settles in"])||settleMonthOf(sTxt(r["Date"])),status:sTxt(r["Status"])||"Active",reviewed:r["Reviewed"]==="Yes",at:sTxt(r["Changed at"])},h=have[id];
+        if(h&&(h.at||"")>=a.at&&h.status===a.status&&Number(h.amount)===a.amount&&!!h.reviewed===a.reviewed)return Promise.resolve();
+        if(h&&(h.at||"")>a.at)return Promise.resolve();                                 // changed in Firebase more recently
+        return W(D("advances/"+id).set(a));});}
+  }
+  if(slow&&tabs.SALES){
+    const act={};tailObjs(tabs.SALES).forEach(r=>{const d=sTxt(r["Business date"]);if(!d)return;const v=r["Actual sales (₹)"];((act[monthOf(d)]=act[monthOf(d)]||{}))[d]=v===""||v===null?null:Number(v);});
+    await inChunks(Object.keys(act),4,async mo=>{const ex=((await getDoc("sales/"+mo))||{}).actual||{},ch={};
+      Object.keys(act[mo]).forEach(d=>{const v=act[mo][d],h=ex[d]===undefined?null:ex[d];if(v!==h)ch[d]=v===null?FV().delete():v;});
+      if(Object.keys(ch).length)await W(D("sales/"+mo).set({actual:ch},{merge:true}));});
+  }
+  // target levels, only for months whose bills changed
+  const ladder=(cfg.ladder||[]).slice().sort((a,b)=>a-b);
+  if(ladder.length)await inChunks(Array.from(billMonths),2,async mo=>{const t=await monthTotals(mo),d={};t.days.forEach(x=>{let l=0;ladder.forEach(y=>{if(t.fin[x]>=y)l=y;});if(l)d[x]=l;});
+    if(Object.keys(d).length)await W(D("bands/"+mo).set({d},{merge:true}));});
+  Object.keys(tabs).forEach(t=>{if(TAIL_BACK[t])tailOff[t]=tabs[t].total;});F.set("tailOff",tailOff);
+  if(slow)F.set("tailSlowAt",Date.now());
+  F.set("lastTail",localStamp(new Date()));
+  if(res.writes)ownCache={};
+  res.unknown=Array.from(unknown);
+  return res;
+}
 /* ---------- keep the Firebase app in step with the Sheet (trial and live-copy week) ----------
    The admin phone reads new Sheet rows every few minutes: bills, attendance, corrections, advances, meals, stock counts, actual sales. */
 let catchTimer=null,tailBusy=false;
@@ -3061,11 +3183,27 @@ async function catchUp(force){
   if(platform.mode==="firebase"&&!platform.liveCopy)return;
   const last=F.get("lastTail","");if(!force&&last&&Date.now()-Date.parse(last.replace(" ","T"))<60000)return;
   tailBusy=true;
-  try{const r=await copyHistory(pin,()=>{},1,true);
-    if(r&&(r.bills||r.att||r.meals)){if(isOpen("sumLayer")&&!isOpen("detLayer"))loadSummary(true);if(isOpen("ownLayer")&&ownTab!=="settings")renderOwner();}}
-  catch(e){if(/PIN/i.test(e.message||""))F.set("sheetPin","");}
-  finally{tailBusy=false;}
+  syncNote();
+  try{const r=await fastTail(pin);
+    F.set("tailStat",{at:localStamp(new Date()),ok:true,bills:r.bills,att:r.att,meals:r.meals,unknown:r.unknown});
+    if(r.writes){if(isOpen("sumLayer")&&!isOpen("detLayer"))loadSummary(true);if(isOpen("ownLayer")&&ownTab!=="settings")renderOwner();}}
+  catch(e){const msg=e.message||String(e);F.set("tailStat",{at:localStamp(new Date()),ok:false,err:msg});if(/PIN/i.test(msg))F.set("sheetPin","");}
+  finally{tailBusy=false;syncNote();}
 }
+// sync status line: Sales screen and Switch-over panel (owner only)
+function syncText(){
+  if(!me.admin)return "";
+  if(platform.mode==="firebase"&&!platform.liveCopy)return "";
+  if(!F.get("sheetPin",""))return `<span>Sheet sync is off on this phone. Run "Copy history" in ⚙ Settings → 🔁 Switch-over once.</span>`;
+  const st=F.get("tailStat",null);
+  const line=tailBusy?"⟳ Syncing with the Sheet…":!st?"Sheet sync: waiting for the first run":st.ok?`✓ Sheet synced ${esc(fmtClock(st.at))}${st.bills||st.att||st.meals?` · new: ${[st.bills?st.bills+" bills":"",st.att?st.att+" check-ins":"",st.meals?st.meals+" meals":""].filter(Boolean).join(", ")}`:""}${st.unknown&&st.unknown.length?` · ⚠ not in staff list: ${esc(st.unknown.join(", "))}`:""}`
+    :`⚠ Sheet sync failed at ${esc(fmtClock(st.at))}: ${esc(st.err||"")}`;
+  return `<span>${line}</span><button class="chip" data-syncnow ${tailBusy?"disabled":""}>🔄 Sync now</button>`;
+}
+function syncNote(){
+  document.querySelectorAll(".sync-note").forEach(el=>{const h=syncText();el.innerHTML=h;el.classList.toggle("hidden",!h);bindSyncNow(el);});
+}
+function bindSyncNow(root){(root||document).querySelectorAll("[data-syncnow]").forEach(b=>b.onclick=()=>{if(!tailBusy)catchUp(true);});}
 /* =========================================================
    DELIVERIES  (kitchen → outlet; recorded on the Kitchen view's stock screen)
    ========================================================= */
