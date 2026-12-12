@@ -42,7 +42,7 @@ html{overscroll-behavior-y:none}
 .secnav button{flex:1 0 auto;padding:0 14px;font-size:15px}
 .rec-list{background:var(--card,#fff);border-radius:14px;padding:4px 12px 10px;border:1px solid rgba(0,0,0,.08)}.rec-grp{font-weight:900;margin:12px 0 4px}.rec-row{padding:8px 6px;border-top:1px solid rgba(0,0,0,.08);border-radius:8px}.rec-top{display:flex;justify-content:space-between;gap:10px;font-weight:700}.rec-top b{font-size:1.1em;white-space:nowrap}.rec-calc{font-size:.82em;opacity:.75;margin-top:2px;line-height:1.35}.rec-row.rec-bad{background:#FDE2E1;color:#8A1C14}
 html[data-theme="night"] .rec-row.rec-bad{background:#4a1714;color:#FFD5D0}html[data-theme="night"] .rec-list{background:transparent;border-color:rgba(255,255,255,.15)}
-.att-ed .top{align-items:center}.att-more{background:none;border:1px solid rgba(0,0,0,.15);border-radius:999px;padding:4px 10px;font:inherit;font-size:.82em;color:inherit;cursor:pointer}.att-times{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.att-times label{display:flex;align-items:center;gap:6px;font-size:.85em;font-weight:700;flex:1}.att-times input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,.2);background:transparent;color:inherit}.sync-note{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82em;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.05)}.sync-note .chip{margin:0;white-space:nowrap}.tdesc{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.25}
+.att-ed .top{align-items:center}.att-more{background:none;border:1px solid rgba(0,0,0,.15);border-radius:999px;padding:4px 10px;font:inherit;font-size:.82em;color:inherit;cursor:pointer}.att-times{display:flex;align-items:center;gap:8px;margin:8px 0 6px}.att-times label{display:flex;align-items:center;gap:6px;font-size:.85em;font-weight:700;flex:1}.att-times input{flex:1;min-width:0;font:inherit;font-size:1rem;padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,.2);background:transparent;color:inherit}.sync-note{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82em;margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.05)}.sync-note .chip{margin:0;white-space:nowrap}.log-card summary{list-style:none;cursor:pointer}.log-card summary::-webkit-details-marker{display:none}.log-sec{font-weight:900;margin:10px 0 2px;font-size:.9em}.log-ln{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(0,0,0,.1);font-size:.92em}.tdesc{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:3px;line-height:1.25}
 body.meal-mode .tprice{display:none}
 body.meal-mode header.top{box-shadow:inset 0 -6px 0 #1FA855}
 .cal{display:grid!important;grid-template-columns:auto 1fr;gap:4px 12px}
@@ -148,7 +148,7 @@ main{padding:12px 12px 120px}
 .pay-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pay-btn{min-height:72px;border-radius:var(--radius-l);font-size:20px;font-weight:900;color:#fff}
 .pay-btn small{display:block;font-size:13px;font-weight:600;opacity:.9}
-.pay-upi{background:#5B2BC9} .pay-cash{background:#1E7B34}
+.pay-upi{background:#5B2BC9} .pay-cash{background:#1E7B34} .pay-split{background:#8A5A00;width:100%;margin-top:10px;min-height:56px;font-size:18px} .pay-split[disabled]{opacity:.5} .split-row{display:grid;grid-template-columns:2fr 1fr;gap:10px;align-items:stretch} .split-row .pay-split{margin-top:10px} .split-row .cancel-btn{margin-top:10px!important} .split-box{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;text-align:left} .split-box label{font-weight:800} .split-box input{font:inherit;font-size:22px;font-weight:800;padding:10px 12px;border-radius:12px;border:2px solid #8A5A00;background:transparent;color:inherit;width:100%} .split-sum{font-weight:700}
 .cancel-btn{width:100%;min-height:48px;margin-top:8px;border-radius:14px;color:#D32F2F;font-weight:800;border:2px solid currentColor}
 html[data-theme="night"] .cancel-btn{color:#FF7B7B}
 
@@ -391,6 +391,11 @@ html[data-theme="night"] .reward{background:#3A2E05;color:#FFE7A0;border-color:#
     <div class="pay-row">
       <button class="pay-btn pay-upi" id="payUpi">Paid by UPI<small>Scanned QR</small></button>
       <button class="pay-btn pay-cash" id="payCash">Paid by Cash<small>Cash received</small></button>
+    </div>
+    <button class="pay-btn pay-split" id="paySplit">Cash + UPI<small>Part cash, rest by QR</small></button>
+    <div class="split-row hidden" id="splitRow">
+      <button class="pay-btn pay-split" id="paySplitSave">Save bill<small id="splitSaveSub">Enter the cash amount</small></button>
+      <button class="cancel-btn" id="splitBack" style="margin:0">Back</button>
     </div>
     <button class="cancel-btn" id="cancelBill">Cancel bill</button>
   </div>
@@ -713,7 +718,7 @@ const hasView=v=>me.admin||me.views.indexOf(v)>=0;
 function billPublic(b){
   return {id:b.id,seq:b.seq||0,device:b.device||"",local:b.local,bdate:b.bdate,menu:b.menu,staff:b.staff||"",staffId:b.staffId||"",byId:b.byId||"",
     lines:(b.lines||[]).map(l=>({n:l.n||l.item,item:l.item,cat:catOf(l),opt:l.opt||"",size:l.size||"",price:l.price,qty:l.qty,free:!!l.free})),
-    count:b.count,total:b.total,mode:b.mode,hasMobile:!!b.mobile,m4:b.mobile?String(b.mobile).slice(-4):"",visit:b.visit||0,reward:!!b.reward,
+    count:b.count,total:b.total,mode:b.mode,...(b.mode==="Cash+UPI"?{cash:b.cash,upi:b.upi}:{}),hasMobile:!!b.mobile,m4:b.mobile?String(b.mobile).slice(-4):"",visit:b.visit||0,reward:!!b.reward,
     status:b.status||"",voidReason:b.voidReason||""};
 }
 function billWrites(batch,b){
@@ -774,7 +779,7 @@ const sheetPost=(body,ms=25000)=>withTimeout(ms,async sig=>(await fetch(local.sh
 function payloadBill(b){
   return {id:b.id,device:b.device,local:b.local,bdate:b.bdate,menu:b.menu,staff:b.staff||"",
     lines:b.lines.map(l=>Object.assign({},l,{cat:catOf(l),plates:platesOf(l)})),
-    count:b.count,total:b.total,mode:b.mode,mobile:b.mobile,visit:b.visit||0,reward:!!b.reward,
+    count:b.count,total:b.total,mode:b.mode==="Cash+UPI"?"Cash+UPI (cash "+b.cash+", UPI "+b.upi+")":b.mode,mobile:b.mobile,visit:b.visit||0,reward:!!b.reward,
     status:b.status||"",voidReason:b.voidReason||"",voidedAt:b.voidedAt||""};
 }
 // copy entries to the Sheet while the Sheet app is still in use (trial) and during the live-copy week
@@ -1205,7 +1210,7 @@ function renderBar(){
   b.disabled=false;
   b.innerHTML=`<span class="cnt">🛒 ${c}</span><span class="amt">${rs(cartTotal())}</span><span class="go">View bill ›</span>`;
 }
-$("barBtn").addEventListener("click",()=>{if(!cart.length)return;if(mealMode()){saveMeal();return;}renderBill();openLayer("billLayer");});
+$("barBtn").addEventListener("click",()=>{if(!cart.length)return;if(mealMode()){saveMeal();return;}splitOn=false;splitCash="";renderBill();openLayer("billLayer");});
 
 /* =========================================================
    STAFF MEALS  (same menu, no prices; tagged to an employee)
@@ -1246,6 +1251,9 @@ async function doMealSync(){
 /* =========================================================
    BILL
    ========================================================= */
+// cash and UPI parts of a bill (Cash+UPI bills carry both)
+function payParts(b){const t=Number(b.total||0);if(b.mode==="Cash+UPI"){const c=Number(b.cash||0);return {cash:c,upi:t-c};}return b.mode==="Cash"?{cash:t,upi:0}:{cash:0,upi:t};}
+const payLabel=b=>b.mode==="Cash+UPI"?`Cash ${rs(payParts(b).cash)} + UPI ${rs(payParts(b).upi)}`:b.mode;
 function upiLink(total){
   const p=new URLSearchParams({pa:cfg.upi.trim(),pn:cfg.payee||cfg.shop,am:total.toFixed(2),cu:"INR",tn:cfg.shop+" order"});
   return "upi://pay?"+p.toString().replace(/\+/g,"%20").replace(/%40/g,"@");
@@ -1261,6 +1269,8 @@ function renderBill(){
   const t=cartTotal();$("billTotal").textContent=rs(t);
   $("billMenu").textContent=menu==="night"?"🌙 Night menu":"☀️ Evening menu";
   const box=$("qrBox");
+  splitUI(t);
+  if(splitOn){renderSplitQR(box,t);return;}
   if(!cfg.upi.trim()){
     box.innerHTML=`<div class="qr-missing">UPI QR is not set up yet.<br>Owner: add your UPI ID in 📊 → Owner settings.</div><div class="pay-amt">${rs(t)}</div>`;
   }else{
@@ -1334,8 +1344,40 @@ $("waBillBtn").addEventListener("click",()=>{
   window.open("https://wa.me/91"+mobile+"?text="+encodeURIComponent(txt),"_blank");
 });
 
+/* Cash + UPI: the cash part is typed in, the rest is paid by QR */
+let splitOn=false,splitCash="";
+function splitParts(t){const c=Math.round(Number(splitCash)||0);return {cash:c,upi:t-c,ok:c>0&&c<t};}
+function splitUI(t){
+  $("paySplit").classList.toggle("hidden",splitOn);$("splitRow").classList.toggle("hidden",!splitOn);
+  document.querySelector(".pay-row").classList.toggle("hidden",splitOn);
+  if(!splitOn)return;const p=splitParts(t);
+  $("paySplitSave").disabled=!p.ok;
+  $("splitSaveSub").textContent=p.ok?`Cash ${rs(p.cash)} + UPI ${rs(p.upi)}`:(Number(splitCash)>=t?"Cash covers it all: use Paid by Cash":"Enter the cash amount");
+}
+function renderSplitQR(box,t){
+  if(!$("splitCash")){                      // the cash box is drawn once; typing only redraws the QR part
+    box.innerHTML=`<div class="split-box"><label for="splitCash">Cash received (₹)</label><input id="splitCash" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="${esc(String(splitCash))}" placeholder="e.g. 100">
+      <div class="split-sum" id="splitSum"></div></div><div id="splitQR"></div>`;
+    const inp=$("splitCash");
+    inp.oninput=()=>{const v=inp.value.replace(/\D/g,"");if(v!==inp.value)inp.value=v;splitCash=v;const tt=cartTotal();drawSplitQR(tt);splitUI(tt);};
+    setTimeout(()=>inp.focus(),0);
+  }
+  drawSplitQR(t);
+}
+function drawSplitQR(t){
+  const p=splitParts(t);
+  $("splitSum").textContent=`Total ${rs(t)}`+(p.ok?` → Cash ${rs(p.cash)} · UPI ${rs(p.upi)}`:"");
+  let qr="";
+  if(p.ok&&cfg.upi.trim()){try{const q=qrcode(0,"M");q.addData(upiLink(p.upi));q.make();qr=`<div class="qr">${q.createSvgTag({cellSize:6,margin:2,scalable:true})}</div><div class="pay-amt">Scan to pay ${rs(p.upi)}</div><div class="pay-to">${esc(cfg.payee||cfg.shop)} · ${esc(cfg.upi)}</div>`;}catch(e){qr=`<div class="qr-missing">Could not make the QR code. Check the UPI ID in settings.</div>`;}}
+  else if(p.ok)qr=`<div class="qr-missing">UPI QR is not set up yet.</div><div class="pay-amt">UPI ${rs(p.upi)}</div>`;
+  $("splitQR").innerHTML=qr;
+}
+$("paySplit").addEventListener("click",()=>{splitOn=true;splitCash="";renderBill();});
+$("splitBack").addEventListener("click",()=>{splitOn=false;splitCash="";renderBill();});
+$("paySplitSave").addEventListener("click",()=>{const p=splitParts(cartTotal());if(p.ok)pay("Cash+UPI",p);});
+
 /* payment */
-async function pay(mode){
+async function pay(mode,split){
   if(!cart.length)return;
   if(cfg.staff.length&&!currentStaff()){showStaffPicker(false);return;}
   if(cart.some(l=>l.free)&&!rewardOK()){
@@ -1346,7 +1388,9 @@ async function pay(mode){
   const t=cartTotal();
   let note="";
   if(mobile&&!validMobile(mobile))note="\nThe mobile number looks incomplete, so it will not be saved.";
-  const ok=await ask({title:(mode==="UPI"?"UPI payment received?":"Cash received?"),text:`${rs(t)} by ${mode==="UPI"?"UPI":"cash"}.${note}`,yes:"Yes, save bill",no:"Not yet"});
+  if(mode==="Cash+UPI"&&(!split||split.cash+split.upi!==t||!(split.cash>0&&split.upi>0)))return;   // total changed: enter the cash again
+  const ok=await ask({title:mode==="UPI"?"UPI payment received?":mode==="Cash"?"Cash received?":"Cash and UPI received?",
+    text:(mode==="Cash+UPI"?`${rs(split.cash)} in cash and ${rs(split.upi)} by UPI (total ${rs(t)}).`:`${rs(t)} by ${mode==="UPI"?"UPI":"cash"}.`)+note,yes:"Yes, save bill",no:"Not yet"});
   if(!ok)return;
   const now=new Date(),bd=businessDate(now);
   const seq=bills.filter(b=>b.bdate===bd&&b.device===device).reduce((a,b)=>Math.max(a,b.seq||0),0)+1;
@@ -1355,14 +1399,14 @@ async function pay(mode){
     id:device+bd.replace(/-/g,"").slice(2)+"-"+String(seq).padStart(3,"0"),
     seq,device,ts:now.toISOString(),local:localStamp(now),bdate:bd,menu,staff:currentStaff(),
     lines:cart.map(l=>({n:lineName(l),item:l.name,cat:catOf(l),opt:l.opt,size:l.size,price:l.price,qty:l.qty,free:!!l.free})),
-    count:cartCount(),total:t,mode,mobile:okMob?mobile:"",visit:okMob?visitNo:0,reward:cart.some(l=>l.free),
+    count:cartCount(),total:t,mode,...(mode==="Cash+UPI"?{cash:split.cash,upi:split.upi}:{}),mobile:okMob?mobile:"",visit:okMob?visitNo:0,reward:cart.some(l=>l.free),
     staffId:(staffByName(currentStaff())||{}).id||"",byId:me.admin?"admin":me.staffId,fbSynced:false,
     status:"",voidReason:"",synced:false
   };
   bills.push(bill);
   if(!S.set("bills",bills))toast("Warning: this device could not save the bill",4000);
   clearVisitCache();
-  cart=[];mobile="";saveCart();
+  cart=[];mobile="";saveCart();splitOn=false;splitCash="";
   closeLayer();renderGrid();renderBar();renderHeader();
   toast(`Bill #${seq} saved · ${rs(t)} ${mode}. Ready for next customer.`,3000);
   syncPending();
@@ -1411,7 +1455,7 @@ function targetPush(s){
 function summarize(all){
   const list=all.filter(b=>b.status!=="Voided"),voided=all.filter(b=>b.status==="Voided");
   const sum=arr=>arr.reduce((a,b)=>a+Number(b.total||0),0);
-  const upi=list.filter(b=>b.mode==="UPI"),cash=list.filter(b=>b.mode==="Cash");
+  const upi=list.filter(b=>payParts(b).upi>0),cash=list.filter(b=>payParts(b).cash>0),split=list.filter(b=>b.mode==="Cash+UPI");
   const ev=list.filter(b=>b.menu==="evening"),nt=list.filter(b=>b.menu==="night");
   const add=(o,k,v)=>{o[k]=(o[k]||0)+v;};
   const filling={},dish={},burgers={},sandwiches={},rolls={},prod={},staff={};
@@ -1432,7 +1476,7 @@ function summarize(all){
   });
   const sorted=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
   const total=sum(list);
-  return {all,list,voided,voidedTotal:sum(voided),total,upi:sum(upi),upiN:upi.length,cash:sum(cash),cashN:cash.length,
+  return {all,list,voided,voidedTotal:sum(voided),total,upi:upi.reduce((a,b)=>a+payParts(b).upi,0),upiN:upi.length,cash:cash.reduce((a,b)=>a+payParts(b).cash,0),cashN:cash.length,splitN:split.length,
     ev:sum(ev),evN:ev.length,nt:sum(nt),ntN:nt.length,avg:list.length?Math.round(total/list.length):0,most:sorted(prod)[0],
     plates,free,rewards:list.filter(b=>b.reward).length,staff:Object.entries(staff).sort((a,b)=>b[1].t-a[1].t),
     filling:sorted(filling),dish:sorted(dish),burgers:sorted(burgers),sandwiches:sorted(sandwiches),rolls:sorted(rolls),
@@ -1480,6 +1524,7 @@ function summaryBody(s){
       <div class="stat wide"><div class="k">Total sales${sumState==="ok"?" · all phones":""}</div><div class="v">${rs(s.total)}</div><div class="s">${bl(s.list.length)} · ${fmtDate(sumDate)}</div></div>
       <div class="stat"><div class="k">UPI</div><div class="v">${rs(s.upi)}</div><div class="s">${bl(s.upiN)}</div></div>
       <div class="stat"><div class="k">Cash</div><div class="v">${rs(s.cash)}</div><div class="s">${bl(s.cashN)}</div></div>
+      ${s.splitN?`<div class="stat wide"><div class="k">Cash + UPI bills</div><div class="v sm">${bl(s.splitN)}</div><div class="s">their cash and UPI parts are counted in Cash and UPI above</div></div>`:""}
       <div class="stat"><div class="k">☀️ Evening menu</div><div class="v">${rs(s.ev)}</div><div class="s">${bl(s.evN)}</div></div>
       <div class="stat"><div class="k">🌙 Night menu</div><div class="v">${rs(s.nt)}</div><div class="s">${bl(s.ntN)}</div></div>
       <div class="stat"><div class="k">Average order</div><div class="v">${rs(s.avg)}</div><div class="s">per bill</div></div>
@@ -1507,7 +1552,7 @@ setInterval(()=>{if(isOpen("sumLayer")&&!isOpen("detLayer")&&sumState!=="loading
 function shareSummary(s){
   const sec=(title,rows,f)=>rows.length?`\n*${title}*\n`+rows.map(f).join("\n")+"\n":"";
   const P=s.plates;
-  const txt=`*${cfg.shop} – Sales summary*\nDate: ${fmtDate(sumDate)}\n${sumState==="ok"?"All phones":"This phone only"}\n\nBills: ${s.list.length}\n*Total: ${rs(s.total)}*\nAverage order: ${rs(s.avg)}\nUPI: ${rs(s.upi)} (${bl(s.upiN)})\nCash: ${rs(s.cash)} (${bl(s.cashN)})\nEvening menu: ${rs(s.ev)} (${bl(s.evN)})\nNight menu: ${rs(s.nt)} (${bl(s.ntN)})\n`+
+  const txt=`*${cfg.shop} – Sales summary*\nDate: ${fmtDate(sumDate)}\n${sumState==="ok"?"All phones":"This phone only"}\n\nBills: ${s.list.length}\n*Total: ${rs(s.total)}*\nAverage order: ${rs(s.avg)}\nUPI: ${rs(s.upi)} (${bl(s.upiN)})${s.splitN?`\nCash+UPI bills: ${s.splitN}`:""}\nCash: ${rs(s.cash)} (${bl(s.cashN)})\nEvening menu: ${rs(s.ev)} (${bl(s.evN)})\nNight menu: ${rs(s.nt)} (${bl(s.ntN)})\n`+
     (s.most?`Most sold: ${s.most[0]} (${pl(s.most[1])})\n`:"")+
     sec("By staff",s.staff,([n,v])=>`${n}: ${rs(v.t)} (${bl(v.n)})`)+
     sec("Plates sold",[["Momos",P.momos],["Burgers",P.burgers],["Sandwiches",P.sandwiches],["Cigar rolls",P.rolls],["Pao Bhaji",P.pao],["Fries",P.fries],["Nachos",P.nachos],["Dimsum",P.dimsum],["Combos",P.combos],["Drinks",P.drinks]].filter(r=>r[1]),r=>`${r[0]}: ${pl(r[1])}`)+
@@ -1537,7 +1582,7 @@ function renderDetail(){
       <dt>Time</dt><dd>${esc(fmtDate(b.bdate))}, ${esc(fmtClock(String(b.local)))}</dd>
       <dt>Menu</dt><dd>${b.menu==="night"?"🌙 Night":"☀️ Evening"}</dd>
       <dt>Staff</dt><dd>${esc(b.staff||"–")}</dd>
-      <dt>Payment</dt><dd>${esc(b.mode)}</dd>
+      <dt>Payment</dt><dd>${esc(payLabel(b))}</dd>
       <dt>Mobile</dt><dd>${b.mobile?(ownerView()&&/^\d{10}$/.test(b.mobile)?esc(b.mobile):maskMobile(b.mobile)):"–"}${b.visit?` · ${ordinal(+b.visit)} visit`:""}</dd>
     </dl>
     ${(b.lines||[]).map(l=>`<div class="line"><div class="ln"><span>${esc(l.n||l.item)}</span></div><div class="la">${rs(l.price*l.qty)}</div><div class="lp">${rs(l.price)} × ${l.qty}</div></div>`).join("")}
@@ -1597,7 +1642,7 @@ function download(name,text,type){
 function downloadCSV(list){
   const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
   const rows=[["Bill ID","Business date","Time","Menu","Staff","Payment","Mobile","Status","Category","Item","Option","Size","Price","Qty","Plates","Amount","Bill total"]];
-  list.forEach(b=>(b.lines||[]).forEach(l=>rows.push([b.id,b.bdate,b.local,b.menu,b.staff,b.mode,b.mobile,b.status,catOf(l),l.item,l.opt,l.size,l.price,l.qty,platesOf(l),l.price*l.qty,b.total])));
+  list.forEach(b=>(b.lines||[]).forEach(l=>rows.push([b.id,b.bdate,b.local,b.menu,b.staff,payLabel(b),b.mobile,b.status,catOf(l),l.item,l.opt,l.size,l.price,l.qty,platesOf(l),l.price*l.qty,b.total])));
   download(`sales-${sumDate}${sumState==="ok"?"-all-phones":"-"+device}.csv`,"\uFEFF"+rows.map(r=>r.map(q).join(",")).join("\r\n"),"text/csv");
 }
 function backup(){
@@ -2599,11 +2644,34 @@ function drawMealsTab(month,d){
 }
 
 /* ---------- 📦 Stock (lists for the owner, weekly counts for both) ---------- */
-let stLoc="outlet",slDraft=null;
+let stLoc="log",slDraft=null,logDate="";
+const stockChips=loc=>`<div class="chips" style="margin:0 0 6px"><button class="chip${loc==="log"?" on":""}" data-sl="log">📝 Day's entries</button><button class="chip${loc==="outlet"?" on":""}" data-sl="outlet">🏪 Outlet</button><button class="chip${loc==="kitchen"?" on":""}" data-sl="kitchen">🍳 Kitchen</button></div>`;
+// every stock entry made on a day: kitchen deliveries, kitchen counts, outlet counts — who, when, what
+function renderStockLog(){
+  if(!logDate)logDate=ymd(new Date());const d=logDate;
+  if(d===ymd(new Date()))dropCache("stklog:"+d);   // today keeps changing
+  return cached("stklog:"+d,async()=>{const [o,k,dv]=await Promise.all([getDoc("stock/outlet_"+d),getDoc("stock/kitchen_"+d),getDoc("deliv/"+d)].map(p=>p.catch(()=>null)));
+    return {o:(o&&o.counts)||[],k:(k&&k.counts)||[],dv:(dv&&dv.list)||[]};},x=>drawStockLog(d,x),renderStockLog);
+}
+function drawStockLog(d,x){
+  const today=ymd(new Date());
+  const lines=v=>{const by={};Object.keys(v||{}).forEach(k=>{const val=v[k];if(val===""||val===null||val===undefined||val==="0"||val===0)return;const [sec,it]=k.split("|");(by[sec]=by[sec]||[]).push([it,val]);});
+    return Object.keys(by).map(sec=>`<div class="log-sec">${esc(sec)}</div>`+by[sec].map(([it,val])=>`<div class="log-ln"><span>${esc(it)}</span><b>${esc(val==="y"?"✔ needed":val==="n"?"✘":String(val))}</b></div>`).join("")).join("")||'<div class="meta">Nothing entered</div>';};
+  const ent=[].concat(x.dv.map(e=>({kind:"🚚 Kitchen → delivered to outlet",e})),x.k.map(e=>({kind:"🍳 Kitchen count",e})),x.o.map(e=>({kind:"🏪 Outlet count",e})))
+    .sort((a,b)=>String(b.e.time).localeCompare(String(a.e.time)));
+  $("ownBody").innerHTML=stockChips("log")+`<div class="datebar"><button id="lgPrev" aria-label="Previous day">‹</button><b>${d===today?"Today":fmtDate(d)}</b><button id="lgNext" aria-label="Next day" ${d>=today?"disabled style='opacity:.3'":""}>›</button></div>
+    <p class="note" style="color:var(--muted);margin:0 4px 10px">Exactly what was entered, newest first. Kitchen entries go by calendar day.</p>`+
+    (ent.map(({kind,e})=>`<details class="wcard log-card"><summary><div class="top"><span>${kind}</span><span>${esc(fmtClock(d+" "+e.time))}</span></div>
+      <div class="meta">by ${esc(e.by||"?")} · ${Object.keys(e.values||{}).filter(k=>{const v=e.values[k];return v!==""&&v!=="0"&&v!==0;}).length} item(s) · tap to see</div></summary>${lines(e.values)}</details>`).join("")
+     ||'<div class="list"><div class="empty">No stock entries on this day</div></div>');
+  $("ownBody").querySelectorAll("[data-sl]").forEach(b=>b.onclick=()=>{stLoc=b.dataset.sl;slDraft=null;renderOwner();});
+  $("lgPrev").onclick=()=>{logDate=shiftDate(d,-1);renderStockLog();};
+  $("lgNext").onclick=()=>{if(d<today){logDate=shiftDate(d,1);renderStockLog();}};
+}
 function renderStockTab(){
-  const loc=stLoc;
+  const loc=stLoc;if(loc==="log")return renderStockLog();
   return cached("stk:"+loc,()=>loadStockWeek(loc).then(()=>({loc})),()=>{
-    $("ownBody").innerHTML=`<div class="chips" style="margin:0 0 6px"><button class="chip${loc==="outlet"?" on":""}" data-sl="outlet">🏪 Outlet</button><button class="chip${loc==="kitchen"?" on":""}" data-sl="kitchen">🍳 Kitchen</button></div>
+    $("ownBody").innerHTML=stockChips(loc)+`
       <div class="sec" style="margin-top:6px">This week's counts</div>${stockWeekTable(loc)}${me.admin?`<button class="act" id="slEdit" style="width:100%;margin-top:10px">✏️ Edit the ${loc} stock list</button>`:""}`;
     $("ownBody").querySelectorAll("[data-sl]").forEach(b=>b.onclick=()=>{stLoc=b.dataset.sl;slDraft=null;renderStockTab();});
     if($("slEdit"))$("slEdit").onclick=()=>{slDraft=clone(stockList(loc));drawStockListEditor(loc);};
@@ -2757,7 +2825,7 @@ async function monthInsights(m){
   const finalTotal=tot.days.reduce((a,d)=>a+tot.fin[d],0);
   return {m,days:days.length,total,finalTotal,bills:ok.length,avg:ok.length?Math.round(total/ok.length):0,perDayAvg:salesDays.length?Math.round(total/salesDays.length):0,
     best:best?[best,perDay[best]]:null,worst:worst?[worst,perDay[worst]]:null,wd:wd.map((v,i)=>wdn[i]?Math.round(v/wdn[i]):0),
-    ev:sum(ok.filter(b=>b.menu!=="night")),nt:sum(ok.filter(b=>b.menu==="night")),upi:sum(ok.filter(b=>b.mode==="UPI")),cash:sum(ok.filter(b=>b.mode==="Cash")),
+    ev:sum(ok.filter(b=>b.menu!=="night")),nt:sum(ok.filter(b=>b.menu==="night")),upi:ok.reduce((a,b)=>a+payParts(b).upi,0),cash:ok.reduce((a,b)=>a+payParts(b).cash,0),
     top10:sorted(items).slice(0,10),bottom10:sorted(items).reverse().slice(0,10),rev:sorted(rev),cats:sorted(cats),fill:sorted(fill),half,full,veg,nonveg,
     pairs:sorted(pairs).slice(0,5),withMob:withMob.length,newC,ret,repeat:withMob.length?Math.round(ret/withMob.length*100):0,
     topCust:Object.entries(top).sort((a,b)=>b[1].n-a[1].n).slice(0,5),rewards:free,rewardCost:free*mojito,
